@@ -118,7 +118,13 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;
 .run.cut{background:none;border:2px dashed var(--line);color:var(--mute);font-weight:600;font-size:12px;padding:4px 8px}
 .run.long{border-color:var(--bad)}
 .run small{font-size:11px;color:var(--mute);font-weight:600}
-.knote{font-size:12.5px;color:var(--mute);margin-top:4px;min-height:16px}
+.knote{font-size:12.5px;color:var(--mute);margin-top:4px;min-height:16px;max-height:5.2em;overflow:auto;line-height:1.3}
+.knote .bad{color:var(--bad)}
+.lab{flex:none;align-self:center;font-size:12px;font-weight:800;color:var(--acc);padding:0 2px 0 6px}
+.rep{flex:none;align-self:center;font-weight:800;font-size:14px;padding:0 1px}
+.grp{flex:none;display:flex;gap:4px;padding:3px;border:2px solid var(--acc);border-radius:12px}
+.run.steek{border:2px dashed var(--mute);background:repeating-linear-gradient(45deg,var(--chip) 0 6px,transparent 6px 12px);font-size:12px;font-weight:700;padding:4px 8px}
+#kHalf button,#kPiece button{padding:6px 10px}
 .knote b{color:var(--acc)}
 </style>
 <footer>
@@ -129,8 +135,11 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;
   <div id="knitBar" hidden>
     <div class="kb1">
       <div class="krow"><b id="kRow">Vuelta 1</b><small id="kInfo"></small></div>
+      <button class="kbtn" id="kExit" aria-label="Salir del modo tejer" style="font-size:13px;width:auto;padding:0 12px">Salir</button>
+    </div>
+    <div class="kb1" id="kSegs" style="margin-top:6px;flex-wrap:wrap">
       <div class="seg" id="kPiece"><button data-p="b" class="on">Cuerpo</button><button data-p="s">Manga</button></div>
-      <button class="kbtn" id="kExit" aria-label="Salir del modo tejer" style="font-size:13px;width:auto;padding:0 10px">Salir</button>
+      <div class="seg" id="kHalf" hidden><button data-h="back" class="on">Espalda</button><button data-h="front">Delantero</button></div>
     </div>
     <div class="kb1" style="margin-top:6px">
       <button class="kbtn" id="kPrev" aria-label="Vuelta anterior" style="flex:1">‹ Anterior</button>
@@ -230,6 +239,7 @@ th.n{text-align:right}
     <label>Vueltas de largo<input type="number" id="fH" min="30" max="220" inputmode="numeric"></label>
     <label>Puntos en 10 cm<input type="number" id="fS" min="8" max="45" step="0.5" inputmode="decimal"></label>
     <label>Vueltas en 10 cm<input type="number" id="fR" min="8" max="60" step="0.5" inputmode="decimal"></label>
+    <label>Vueltas de elástico<input type="number" id="fRib" min="0" max="40" inputmode="numeric"></label>
   </div>
   <div class="res" id="fRes"></div>
   <div class="btns"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="fOk">Aplicar</button></div>
@@ -298,9 +308,9 @@ th.n{text-align:right}
 {
 const $ = id => document.getElementById(id);
 const DEF_PAL = ['#efe7d6','#22304f','#b4532f','#d9a330','#2f7d7b','#8b909a','#d88d9c','#2a2428'];
-const DEF_ST = {neck:'v',arm:'normal',fit:'recto',open:'no',sl:'no'};
+const DEF_ST = {neck:'v',arm:'normal',fit:'recto',open:'no',sl:'no',method:'steek',rib:'2x2',ribRows:8};
 const S = { W:172, H:144, sts:18, rows:24, st:{...DEF_ST}, pal:DEF_PAL.slice(), grid:null, SW:0, SH:0, sg:null, cur:1,
-  tool:'pen', mirror:false, back:false, floats:false, motif:null, knit:{on:false,p:'b',r:0} };
+  tool:'pen', mirror:false, back:false, floats:false, motif:null, knit:{on:false,p:'b',r:0,half:'back'} };
 const PREF = { m:200, g:100, x:10, fmax:7 };
 let undoS = [], redoS = [];
 const GAP = 8;
@@ -313,16 +323,19 @@ let toastT;
 function toast(t, ms=2200){ const e=$('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('show'), ms); }
 
 /* =========================================================
-   Forma de la prenda (compartida por gráfico, 3D y PDF)
+   Forma de la prenda y plan de tejido
+   (lo usan el gráfico, el 3D, el modo tejer y el PDF)
    ========================================================= */
-function cut(u, v){
+const STEEK = 7;                       // puntos de cada puente (steek)
+/* aberturas reales: sisas, escotes y abertura delantera */
+function openCut(u, v){
   const T = S.st, du = Math.min(u, 1-u, Math.abs(u-.5));
   if (T.sl === 'no'){
     const va = T.arm==='amplia' ? .5 : .58, aw = T.arm==='amplia' ? .09 : .075;
     if (v > va && du < aw*Math.sqrt(Math.min(1,(v-va)/.06))) return true;
   }
   const fu = Math.abs(u-.25);
-  if (T.open==='si' && fu < .0045) return true;
+  if (T.open==='si' && fu < 1/S.W) return true;
   if (T.neck==='v'){ if (v > .6 && fu < .115*(v-.6)/.4) return true; }
   else if (T.neck==='redondo'){ if ((fu/.11)**2 + ((1-v)/.2)**2 < 1) return true; }
   else if (T.neck==='cerrado'){ if ((fu/.085)**2 + ((1-v)/.075)**2 < 1) return true; }
@@ -331,16 +344,134 @@ function cut(u, v){
   if (bu < .115 && v > 1-.065*(1-(bu/.115)**2)) return true;
   return false;
 }
+const cut = openCut;
+/* silueta: ancho relativo del cuerpo a cada altura (1 = la parte más ancha) */
+function fitF(v){
+  const F=S.st.fit;
+  if (F==='entallada') return 1-.075*Math.exp(-(((v-.33)/.16)**2));
+  if (F==='amplia') return (1+.08*(1-ss(0,.85,v)))/1.08;
+  return 1;
+}
+/* puntos menguados en cada uno de los 4 bordes de costado en la vuelta r */
+const waistZ = r => Math.round(S.W*(1-fitF((r+.5)/S.H))/4);
+function sideCut(c, r){ const z=waistZ(r), h=half(); return z>0 && (c<z || (c>=h-z && c<h+z) || c>=S.W-z); }
 /* manga larga: más angosta en el puño; se teje desde el puño hacia arriba con aumentos bajo el brazo */
 const sleeveW = v => S.st.sl==='largas' ? .68 + .32*ss(0,.85,v) : 1;
 function sleeveCount(r){ return Math.min(S.SW, 2*Math.round(sleeveW((r+.5)/S.SH)*S.SW/2)); }
-let cutB = new Uint8Array(0), cutS = new Uint8Array(0);
+let cutB = new Uint8Array(0), gapB = new Uint8Array(0), cutS = new Uint8Array(0), PLAN = null;
 function buildCuts(){
-  cutB = new Uint8Array(S.W*S.H);
-  for (let r=0;r<S.H;r++) for (let c=0;c<S.W;c++) cutB[r*S.W+c] = cut((c+.5)/S.W,(r+.5)/S.H) ? 1 : 0;
+  const W=S.W, H=S.H; cutB = new Uint8Array(W*H); gapB = new Uint8Array(W*H);
+  for (let r=0;r<H;r++) for (let c=0;c<W;c++){ const i=r*W+c, o=openCut((c+.5)/W,(r+.5)/H); gapB[i]=o?1:0; cutB[i]=(o||sideCut(c,r))?1:0; }
   cutS = new Uint8Array(S.SW*S.SH);
   for (let r=0;r<S.SH;r++){ const off=(S.SW-sleeveCount(r))/2; for (let c=0;c<S.SW;c++) cutS[r*S.SW+c] = (c<off || c>=S.SW-off) ? 1 : 0; }
+  buildPlan();
 }
+/* ---------- plan: huecos de cada vuelta y lo que cambia entre vueltas ---------- */
+const ribRows = () => Math.max(0, Math.min(S.st.ribRows|0, 40));
+const isFlat = () => S.st.method==='flat';
+function cdW(a,b){ const W=S.W; let d=((a-b)%W+W)%W; if (d>W/2) d-=W; return d; }
+function gapKind(u, len){
+  const du=Math.min(u,1-u,Math.abs(u-.5));
+  if (du<.13) return 'sisa';
+  if (Math.abs(u-.25)<.2) return (S.st.open==='si' && len<=2) ? 'abertura' : 'escote';
+  return 'escoteEsp';
+}
+/* huecos (aberturas) de una vuelta, en forma circular */
+function rowGaps(r){
+  const W=S.W, base=r*W; let s=-1;
+  for (let c=0;c<W;c++) if (!cutB[base+c]){ s=c; break; }
+  if (s<0) return [];
+  const gaps=[]; let cur=null;
+  for (let t=1;t<=W;t++){
+    const c=(s+t)%W;
+    if (cutB[base+c]){ if (!cur) cur={c0:c,len:0,open:false}; cur.len++; if (gapB[base+c]) cur.open=true; }
+    else if (cur){ if (cur.open) gaps.push(cur); cur=null; }
+  }
+  for (const g of gaps){ g.mid=(g.c0+(g.len-1)/2)%W; g.kind=gapKind((g.mid+.5)/W, g.len); }
+  return gaps;
+}
+const neckFam = k => k==='abertura' || k==='escote';
+function buildPlan(){
+  const W=S.W, H=S.H, P={gaps:[], ev:[], armRow:-1, sisaRow:-1, neckRow:-1, split:H};
+  for (let r=0;r<H;r++) P.gaps[r]=rowGaps(r);
+  if (S.st.sl!=='no' && S.SW){ const depth=S.SW/S.sts*10/2+1; P.armRow=Math.max(ribRows()+1, H-Math.round(depth*S.rows/10)); }
+  for (let r=0;r<H;r++){
+    const ev=[], gs=P.gaps[r];
+    if (r===0){ for (const g of gs) ev.push({kind:g.kind,type:'start',n:g.len}); }
+    else {
+      const prev=P.gaps[r-1];
+      for (const g of gs){
+        const m=prev.find(p=>(p.kind===g.kind || (neckFam(p.kind)&&neckFam(g.kind))) && Math.abs(cdW(p.mid,g.mid))<W*.1);
+        if (!m){ let n=0; for (let k=0;k<g.len;k++) if (!cutB[(r-1)*W+(g.c0+k)%W]) n++; ev.push({kind:g.kind,type:'start',n}); }
+        else if (m.kind==='abertura' && g.kind==='escote' && g.len-m.len>2){ ev.push({kind:'escote',type:'start',n:g.len-m.len,fromOpen:true}); }
+        else { const l=cdW(m.c0,g.c0), rr=cdW(g.c0+g.len, m.c0+m.len); if (l||rr) ev.push({kind:g.kind,type:(l+rr)>0?'dec':'inc',l,r:rr}); }
+      }
+      if (!gs.some(g=>g.kind==='sisa')){ const d=waistZ(r)-waistZ(r-1); if (d) ev.push({kind:'cintura',type:d>0?'dec':'inc',n:Math.abs(d)}); }
+    }
+    if (r===P.armRow) ev.push({kind:'division',type:'start'});
+    if (P.sisaRow<0 && gs.some(g=>g.kind==='sisa')) P.sisaRow=r;
+    if (P.neckRow<0 && gs.some(g=>g.kind==='escote')) P.neckRow=r;
+    P.ev[r]=ev;
+  }
+  P.split = P.armRow>=0 ? P.armRow : (P.sisaRow>=0 ? P.sisaRow : H);
+  PLAN=P;
+}
+/* cómo se trabaja una vuelta del cuerpo: en redondo, en plano en una pieza o por piezas */
+function bodyMode(r){
+  if (!isFlat()) return 'round';
+  if (r>=PLAN.split) return 'pieces';
+  return S.st.open==='si' ? 'onepiece' : 'round';
+}
+const KL={sisa:'Sisa',escote:'Escote delantero',escoteEsp:'Escote de la espalda',abertura:'Abertura delantera',cintura:'Cintura'};
+function evText(e, cnt){
+  const flat=isFlat(), pl=n=>n===1?'':'s';
+  if (e.kind==='division') return flat ? 'Divide: desde aquí la espalda y el delantero se tejen por separado, en plano (sin cerrar puntos)'
+    : `Sisas para las mangas: monta ${STEEK} puntos de puente en cada costado, sin cerrar puntos`;
+  if (e.kind==='cintura') return `Cintura: ${e.type==='dec'?'mengua':'aumenta'} ${e.n} punto${pl(e.n)} a cada lado de los dos costados (${e.type==='dec'?'quitas':'sumas'} ${4*e.n})`;
+  if (e.type==='start'){
+    if (e.kind==='abertura') return '';
+    if (e.fromOpen) return flat ? `Escote delantero: cierra ${Math.round(e.n/2)} puntos en el borde de cada delantero`
+      : `Escote delantero: deja en espera ${e.n} puntos, ${Math.round(e.n/2)} a cada lado del puente delantero`;
+    if (e.kind==='sisa') return flat ? `Sisas: divide la espalda y el delantero; en cada pieza, cierra ${Math.round(e.n/2)} puntos al inicio de esta vuelta y de la siguiente. Desde aquí se tejen por separado, en plano`
+      : `Sisas: cierra ${e.n} puntos en cada costado y monta ${STEEK} puntos de puente sobre cada hueco`;
+    if (e.kind==='escote' && e.n<=2) return flat ? `Escote en V: divide el delantero al centro${e.n?` (cierra ${e.n} punto${pl(e.n)})`:''} y teje cada lado por separado`
+      : `Escote en V: ${e.n?`pon en espera ${e.n} punto${pl(e.n)} del centro y `:''}monta ${STEEK} puntos de puente`;
+    return flat ? `${KL[e.kind]}: cierra los ${e.n} puntos centrales y teje cada lado por separado`
+      : `${KL[e.kind]}: pon en espera los ${e.n} puntos centrales y monta ${STEEK} puntos de puente`;
+  }
+  const lab = e.kind==='sisa' ? (cnt>1?'Sisas':'Sisa') : KL[e.kind], each = (e.kind==='sisa' && cnt>1) ? ' en cada sisa' : '';
+  if (e.type==='inc'){ const n=Math.abs(e.l)+Math.abs(e.r); return `${lab}: aumenta ${n} punto${pl(n)}`; }
+  const L=Math.max(0,e.l), Rr=Math.max(0,e.r), vb=d=> d>=2 ? `cierra ${d} puntos` : `mengua ${d} punto`;
+  if (flat){
+    const d=Math.max(L,Rr);
+    /* en plano solo se cierran puntos al inicio de la vuelta: un borde en cada vuelta */
+    if (e.kind==='sisa') return d>=2 ? `Sisas: cierra ${d} puntos en cada borde (en plano, cada borde se cierra al inicio de la vuelta que empieza en él)` : `Sisas: mengua 1 punto en cada extremo de la pieza`;
+    return d>=2 ? `${lab}: cierra ${d} puntos en el borde del escote, en cada lado (al inicio de las vueltas que empiezan en ese borde)` : `${lab}: mengua 1 punto en el borde del escote, en cada lado`;
+  }
+  if (L===Rr) return L>=2 ? `${lab}: quita ${L} puntos a cada lado del puente (ciérralos o déjalos en espera)${each}` : `${lab}: mengua 1 punto a cada lado del puente${each}`;
+  return `${lab}: ${[L?vb(L)+' a la izquierda':'', Rr?vb(Rr)+' a la derecha':''].filter(Boolean).join(' y ')} (según el gráfico)${each}`;
+}
+/* textos de lo que cambia en la vuelta r del cuerpo (los repetidos se agrupan) */
+function rowEventTexts(r, filter){
+  const groups=new Map();
+  for (const e of (PLAN.ev[r]||[])){ if (filter && !filter(e)) continue; const k=JSON.stringify(e); groups.set(k,{e,n:(groups.get(k)?groups.get(k).n:0)+1}); }
+  const out=[]; for (const {e,n} of groups.values()){ const t=evText(e,n); if (t && !out.includes(t)) out.push(t); }
+  return out;
+}
+function castOnText(){
+  let n0=0; for (let c=0;c<S.W;c++) if (!cutB[c]) n0++;
+  const fine = ribRows()>0 ? 'Con las agujas finas, monta' : 'Monta';
+  if (S.st.open==='si') return isFlat() ? `${fine} ${n0} puntos y teje de ida y vuelta (en plano): el cuerpo va en una pieza hasta las sisas`
+    : `${fine} ${n0} puntos + ${STEEK} de puente en el centro del delantero y une en redondo`;
+  return `${fine} ${n0} puntos y une en redondo, con el inicio de vuelta en el costado`;
+}
+function ribText(colors, ws){
+  const a = S.st.rib==='1x1' ? 1 : 2, type = S.st.rib==='1x1' ? '1×1' : '2×2';
+  if (colors.length>=2){ const [k,p]= ws ? [colors[1],colors[0]] : [colors[0],colors[1]];
+    return `Elástico ${type} bicolor: los puntos del color ${k+1} al derecho y los del color ${p+1} al revés${ws?' (por el revés se invierte)':''}`; }
+  return `Elástico ${type}: *${a} derecho, ${a} revés* con el color ${(colors[0]??0)+1}`;
+}
+const sisaDepthCm = () => Math.round(S.SW/S.sts*10/2+1);
 
 /* mangas: tamaño y contenido */
 function sleeveDims(){ return [Math.max(12, Math.round(S.W*.36/2)*2), Math.max(8, Math.round(S.H*(S.st.sl==='largas' ? .8 : .22)))]; }
@@ -402,58 +533,129 @@ function useSnap(n){
 }
 
 /* =========================================================
-   Hebras largas y lectura de vueltas
+   Hebras largas, colores por vuelta y lectura de vueltas
    ========================================================= */
-/* recorre una vuelta en orden de tejido (derecha a izquierda) y la agrupa en tramos */
-function rowRuns(p, r){
-  const P=P_(p), out=[]; if (!P.g) return out;
-  for (let c=P.W-1;c>=0;c--){
-    const i=r*P.W+c, isCut=!!P.cut[i], k=P.g[i], last=out[out.length-1];
-    if (last && last.cut===isCut && (isCut || last.k===k)) { last.n++; last.c0=c; }
-    else out.push({cut:isCut,k,n:1,c1:c,c0:c});
-  }
-  return out;
-}
-/* marca los puntos que dejan una hebra suelta más larga que el máximo */
+/* marca los puntos que dejan una hebra suelta más larga que el máximo y las vueltas con más de 2 colores */
 function floatFlags(p){
-  const P=P_(p), W=P.W, H=P.H, flags=new Uint8Array(W*H); let count=0;
-  if (!P.g) return {flags,count};
-  const max=PREF.fmax;
+  const P=P_(p), W=P.W, H=P.H, flags=new Uint8Array(W*H), multi=[]; let count=0;
+  if (!P.g) return {flags,count,multi};
+  const max=PREF.fmax, open = p==='s' ? null : gapB;
   for (let r=0;r<H;r++){
-    const base=r*W, cols=new Set(); let anyCut=false;
-    for (let c=0;c<W;c++){ if (P.cut[base+c]) anyCut=true; else cols.add(P.g[base+c]); }
-    if (cols.size<2) continue;
-    const mark=(idx)=>{ for (const c of idx) flags[base+c]=1; count++; };
-    if (!anyCut){
-      let s=0; while (s<W && P.g[base+s]===P.g[base+((s-1+W)%W)]) s++;
-      if (s>=W) continue;
-      let run=[s];
-      for (let t=1;t<=W;t++){
-        const c=(s+t)%W;
-        if (t<W && P.g[base+c]===P.g[base+run[0]]) run.push(c);
-        else { if (run.length>max) mark(run); run=[c]; }
-      }
-    } else {
-      let run=[];
-      for (let c=0;c<=W;c++){
-        const ok = c<W && !P.cut[base+c];
-        if (ok && run.length && P.g[base+c]===P.g[base+run[0]]) run.push(c);
-        else { if (run.length>max) mark(run); run = ok ? [c] : []; }
-      }
+    const base=r*W, colors=new Set(), segs=[]; let cur=[], hasOpen=false;
+    for (let c=0;c<W;c++){
+      const i=base+c;
+      if (open && open[i]){ hasOpen=true; if (cur.length) segs.push(cur); cur=[]; }
+      else if (!P.cut[i]){ cur.push(c); colors.add(P.g[i]); }
     }
+    if (cur.length) segs.push(cur);
+    if (colors.size>2) multi.push(r);
+    if (colors.size<2) continue;
+    const mark=run=>{ for (const c of run) flags[base+c]=1; count++; };
+    const scan=(arr,circ)=>{
+      const n=arr.length, col=j=>P.g[base+arr[j]]; let s=0;
+      if (circ){ while (s<n && col(s)===col((s-1+n)%n)) s++; if (s>=n) return; }
+      let run=[], k=-1;
+      for (let t=0;t<n;t++){ const j=circ?(s+t)%n:t, cc=col(j); if (cc===k) run.push(arr[j]); else { if (run.length>max) mark(run); run=[arr[j]]; k=cc; } }
+      if (run.length>max) mark(run);
+    };
+    if (!hasOpen && segs.length===1) scan(segs[0],true); else for (const sg of segs) scan(sg,false);
   }
-  return {flags,count};
+  return {flags,count,multi};
 }
-let floatsDirty=true, floatCount=0;
+let floatsDirty=true, floatCount=0, multiB=[], multiS=[];
 function buildFloats(){
   floatsDirty=false;
   const draw=(cv,p,W,H)=>{
-    cv.width=Math.max(1,W); cv.height=Math.max(1,H); if (!W||!H) return 0;
-    const {flags,count}=floatFlags(p), m=cv.getContext('2d'), id=m.createImageData(W,H);
-    for (let r=0;r<H;r++) for (let c=0;c<W;c++) if (flags[r*W+c]){ const o=((H-1-r)*W+c)*4; id.data[o]=235; id.data[o+1]=30; id.data[o+2]=30; id.data[o+3]=150; }
-    m.putImageData(id,0,0); return count;
+    cv.width=Math.max(1,W); cv.height=Math.max(1,H); if (!W||!H) return {count:0,multi:[]};
+    const res=floatFlags(p), m=cv.getContext('2d'), id=m.createImageData(W,H);
+    for (let r=0;r<H;r++) for (let c=0;c<W;c++) if (res.flags[r*W+c]){ const o=((H-1-r)*W+c)*4; id.data[o]=235; id.data[o+1]=30; id.data[o+2]=30; id.data[o+3]=150; }
+    m.putImageData(id,0,0); return res;
   };
-  floatCount = draw(flo,'b',S.W,S.H) + (hasSl() ? draw(floS,'s',S.SW,S.SH) : 0);
+  const b=draw(flo,'b',S.W,S.H), s=hasSl() ? draw(floS,'s',S.SW,S.SH) : {count:0,multi:[]};
+  floatCount=b.count+s.count; multiB=b.multi; multiS=s.multi;
+}
+/* recorre una vuelta en el orden en que se teje */
+function readRow(p, r){
+  const items=[]; let ws=false, mode='round';
+  if (p==='s'){
+    for (let c=S.SW-1;c>=0;c--) if (!cutS[r*S.SW+c]) items.push({c});
+    return {items, ws, mode, p, r};
+  }
+  const W=S.W, h=half(), base=r*W; mode=bodyMode(r);
+  const gid=new Int16Array(W).fill(-1);
+  PLAN.gaps[r].forEach((g,j)=>{ for (let k=0;k<g.len;k++) gid[(g.c0+k)%W]=j; });
+  const cell=c=>{ if (gid[c]>=0) return {gap:gid[c]}; if (cutB[base+c]) return null; return {c}; };
+  if (mode==='round'){
+    const seen=new Set(), sleeveSteeks = !isFlat() && PLAN.armRow>=0 && r>=PLAN.armRow;
+    items.push({label:'Espalda'});
+    if (sleeveSteeks) items.push({steek:'sisa'});
+    for (let c=W-1;c>=0;c--){
+      if (c===h-1){
+        if (sleeveSteeks) items.push({steek:'sisa'});
+        else if (gid[h-1]<0 && gid[h]<0) items.push({mark:'costado'});
+        items.push({label:'Delantero'});
+      }
+      const x=cell(c); if (!x) continue;
+      if (x.gap!==undefined){ if (!seen.has(x.gap)){ seen.add(x.gap); items.push({steek:PLAN.gaps[r][x.gap].kind}); } continue; }
+      items.push(x);
+    }
+  } else if (mode==='onepiece'){
+    ws = r%2===1;
+    const g=PLAN.gaps[r].find(g=>neckFam(g.kind)), start = g ? (g.c0-1+W)%W : W-1, order=[];
+    for (let t=0;t<W;t++) order.push((start-t+W)%W);
+    if (ws) order.reverse();
+    const labOf=c=> c>=h ? 'Espalda' : (c < W/4 ? 'Delantero derecho' : 'Delantero izquierdo');
+    let curLab='';
+    for (const c of order){
+      const x=cell(c); if (!x || x.gap!==undefined) continue;
+      const lb=labOf(c); if (lb!==curLab){ items.push({label:lb}); curLab=lb; }
+      items.push(x);
+    }
+  } else {
+    ws = (r-PLAN.split)%2===1;
+    const back = S.knit.half!=='front', cols=[], seen=new Set();
+    if (back) for (let c=W-1;c>=h;c--) cols.push(c); else for (let c=h-1;c>=0;c--) cols.push(c);
+    if (ws) cols.reverse();
+    items.push({label: back ? 'Espalda' : 'Delantero'});
+    for (const c of cols){
+      const x=cell(c); if (!x) continue;
+      if (x.gap!==undefined){ const k=PLAN.gaps[r][x.gap].kind; if (k!=='sisa' && !seen.has(x.gap)){ seen.add(x.gap); items.push({mark:'escote: el otro lado va aparte'}); } continue; }
+      items.push(x);
+    }
+  }
+  return {items, ws, mode, p, r};
+}
+/* repetición más corta de una secuencia de colores */
+function compress(seq){
+  const n=seq.length;
+  for (let p=1;p<=Math.min(48,n>>1);p++){ let ok=true; for (let i=p;i<n;i++) if (seq[i]!==seq[i-p]){ ok=false; break; } if (ok) return {p, times:Math.floor(n/p), rem:n%p}; }
+  return null;
+}
+function runsOf(seq){ const out=[]; for (const k of seq){ const l=out[out.length-1]; if (l && l.k===k) l.n++; else out.push({k,n:1}); } return out; }
+function rowHTML(rd){
+  const P=P_(rd.p), base=rd.r*P.W, order=[]; let count=0, steeks=0;
+  for (const it of rd.items) if (it.c!==undefined){ const k=P.g[base+it.c]; if (!order.includes(k)) order.push(k); count++; } else if (it.steek) steeks++;
+  const multi=order.length>1, chip=x=>`<span class="run${multi && x.n>PREF.fmax ? ' long':''}"><i style="background:${S.pal[x.k]}"></i>×${x.n}<small>${x.k+1}</small></span>`;
+  const STK={sisa:'puente de sisa',escote:'puente de escote',escoteEsp:'puente de escote',abertura:'puente delantero'};
+  let html='', seq=[];
+  const flush=()=>{
+    if (!seq.length) return;
+    const cm=compress(seq);
+    if (cm && cm.p>1){
+      html+=`<span class="rep">${cm.times}×</span><span class="grp">${runsOf(seq.slice(0,cm.p)).map(chip).join('')}</span>`;
+      if (cm.rem) html+=`<span class="rep">y</span>`+runsOf(seq.slice(0,cm.rem)).map(chip).join('');
+    } else html+=runsOf(seq).map(chip).join('');
+    seq=[];
+  };
+  for (const it of rd.items){
+    if (it.c!==undefined){ seq.push(P.g[base+it.c]); continue; }
+    flush();
+    if (it.label) html+=`<span class="lab">${it.label}</span>`;
+    else if (it.steek) html+=`<span class="run steek">${STK[it.steek]||'puente'} ×${STEEK}</span>`;
+    else if (it.mark) html+=`<span class="run cut">${it.mark}</span>`;
+  }
+  flush();
+  return {html, count, steeks, colors:order};
 }
 
 /* =========================================================
@@ -463,11 +665,11 @@ function demoGrid(W,H,h){
   const g = new Uint8Array(W*H);
   for (let r0=0;r0<H;r0++) for (let c=0;c<W;c++){
     const lc = c % h, r = r0<8 ? r0 : 8 + (r0-8)%56; let k = 0;
-    if (r < 8) k = lc%2 ? 2 : 1;
+    if (r < 8) k = (lc>>1)%2 ? 2 : 1;
     else if (r>=11 && r<=13) k = ((lc+r)%4===0) ? 1 : 0;
-    else if (r>=17 && r<=31){ const dx=Math.abs(lc%16-8), dy=Math.abs(r-24), d=dx+dy; k = d%4===0 ? 0 : (d%4===2 ? 3 : 1); }
+    else if (r>=17 && r<=31){ const dx=Math.abs(lc%16-8), dy=Math.abs(r-24), d=dx+dy; k = d%4===0 ? (dy<=2 ? 3 : 0) : 1; }
     else if (r>=35 && r<=37) k = ((lc+(r===36?2:0))%4===0) ? 2 : 0;
-    else if (r>=41 && r<=53){ const dx=Math.abs((lc+4)%12-6), dy=Math.abs(r-47), d=dx+dy; k = d<=1 ? 3 : (d===4||d===5 ? 0 : 4); }
+    else if (r>=41 && r<=53){ const dx=Math.abs((lc+4)%12-6), dy=Math.abs(r-47), d=dx+dy; k = (d<=1||d===4||d===5||d===8) ? (dy<=1 ? 3 : 0) : 4; }
     else if (r>=57 && r<=59) k = ((lc+r)%4===0) ? 1 : 0;
     else k = ((lc%6===0 && r%6===0) || (lc%6===3 && r%6===3)) ? 1 : 0;
     g[r0*W+c] = k;
@@ -493,7 +695,7 @@ function valid(d){ return d && typeof d.g==='string' && d.W>0 && d.H>0 && d.g.le
 function restore(d){
   if (!valid(d)) return false;
   Object.assign(S,{W:d.W,H:d.H,sts:d.sts||18,rows:d.rows||24,pal:d.pal.slice(0,16),cur:Math.min(d.cur||0,d.pal.length-1),
-    st:Object.assign({...DEF_ST},d.st||{}), SW:0, SH:0, sg:null, knit:Object.assign({on:false,p:'b',r:0},d.knit||{})});
+    st:Object.assign({...DEF_ST},d.st||{}), SW:0, SH:0, sg:null, knit:Object.assign({on:false,p:'b',r:0,half:'back'},d.knit||{})});
   S.knit.on=false;
   S.grid = dec(d.g, d.W*d.H);
   if (d.sg && d.SW && d.SH && d.sg.length===d.SW*d.SH){ S.SW=d.SW; S.SH=d.SH; S.sg=dec(d.sg,d.SW*d.SH); }
@@ -522,7 +724,7 @@ function save(){
 function savePrefs(){ lsSet(PREFK, JSON.stringify(PREF)); }
 const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function freshDesign(demo, name){
-  Object.assign(S,{W:172,H:144,sts:18,rows:24,st:{...DEF_ST},pal:DEF_PAL.slice(),cur:1,SW:0,SH:0,sg:null,knit:{on:false,p:'b',r:0}});
+  Object.assign(S,{W:172,H:144,sts:18,rows:24,st:{...DEF_ST},pal:DEF_PAL.slice(),cur:1,SW:0,SH:0,sg:null,knit:{on:false,p:'b',r:0,half:'back'}});
   S.grid = demo ? demoGrid(S.W,S.H,half()) : new Uint8Array(S.W*S.H);
   projName = name;
 }
@@ -614,6 +816,8 @@ function drawChart(){
   cx.lineWidth=2.5; cx.strokeStyle=acc;
   cx.beginPath(); const xm=V.ox+half()*cw; cx.moveTo(xm,V.oy-14); cx.lineTo(xm,V.oy+TH); cx.stroke();
   cx.lineWidth=1.5; cx.strokeStyle=ink; cx.strokeRect(V.ox,V.oy,TW,TH);
+  if (ribRows()){ cx.fillStyle=acc; cx.fillRect(V.ox-4, V.oy+(S.H-ribRows())*ch, 3, ribRows()*ch); }
+  if (S.floats){ cx.fillStyle=cssVar('--bad'); for (const r of multiB) cx.fillRect(V.ox+TW+2, V.oy+(S.H-1-r)*ch, 5, Math.max(2,ch)); }
   cx.fillStyle=mute; cx.font='600 12px Figtree,system-ui,sans-serif'; cx.textBaseline='bottom'; cx.textAlign='center';
   cx.fillText('Delantero', V.ox+TW/4, V.oy-3); cx.fillText('Espalda', V.ox+3*TW/4, V.oy-3);
   cx.font='11px Figtree,system-ui,sans-serif'; cx.textAlign='right'; cx.textBaseline='middle';
@@ -628,6 +832,8 @@ function drawChart(){
     if (S.floats) cx.drawImage(floS, R_.X, R_.Y, SWp, SHp);
     gridLines(cx, R_.X, R_.Y, S.SW, S.SH, cw, ch, w, h, cw>=5);
     cx.lineWidth=1.5; cx.strokeStyle=ink; cx.strokeRect(R_.X,R_.Y,SWp,SHp);
+    if (ribRows()){ cx.fillStyle=acc; cx.fillRect(R_.X-4, R_.Y+(S.SH-Math.min(ribRows(),S.SH))*ch, 3, Math.min(ribRows(),S.SH)*ch); }
+    if (S.floats){ cx.fillStyle=cssVar('--bad'); for (const r of multiS) cx.fillRect(R_.X+SWp+2, R_.Y+(S.SH-1-r)*ch, 5, Math.max(2,ch)); }
     cx.fillStyle=mute; cx.font='600 12px Figtree,system-ui,sans-serif'; cx.textAlign='center'; cx.textBaseline='bottom';
     cx.fillText('Manga (×2)', R_.X+SWp/2, R_.Y-3);
     cx.font='11px Figtree,system-ui,sans-serif'; cx.textAlign='left'; cx.textBaseline='middle';
@@ -647,6 +853,7 @@ function drawKnitOverlay(w,h,acc){
     cx.fillRect(R_.X,R_.Y,PW,yRow-R_.Y);
     cx.globalAlpha=.78; cx.fillRect(R_.X,yRow+R_.ch,PW,R_.Y+R_.H*R_.ch-(yRow+R_.ch)); cx.globalAlpha=.62;
   }
+  if (S.knit.p==='b' && bodyMode(S.knit.r)==='pieces'){ const B_=pieceRect('b'), hw=half()*B_.cw; cx.globalAlpha=.62; cx.fillRect(S.knit.half==='front' ? B_.X+hw : B_.X, B_.Y, hw, B_.H*B_.ch); }
   cx.restore();
   const R_=pieceRect(S.knit.p), yRow=R_.Y+(R_.H-1-S.knit.r)*R_.ch;
   cx.lineWidth=2.5; cx.strokeStyle=acc; cx.strokeRect(R_.X-2,yRow-1.5,R_.W*R_.cw+4,R_.ch+3);
@@ -706,7 +913,7 @@ function setStatus(cl){
   if (S.knit.on){ st.textContent = 'Toca una vuelta del gráfico para ir a ella'; return; }
   if (S.tool==='stamp' && !cl){ st.textContent = 'Toca donde quieras poner el motivo'; return; }
   if (!cl){
-    if (S.floats){ st.textContent = floatCount ? `${floatCount} hebras sueltas de más de ${PREF.fmax} puntos` : `Sin hebras de más de ${PREF.fmax} puntos`; if (floatCount) st.classList.add('warn'); return; }
+    if (S.floats){ const m=multiB.length+multiS.length; st.textContent = (floatCount ? `${floatCount} hebras de más de ${PREF.fmax} puntos` : `Sin hebras de más de ${PREF.fmax} puntos`) + (m ? ` · ${m} vueltas con más de 2 colores` : ''); if (floatCount||m) st.classList.add('warn'); return; }
     st.textContent = `${S.W} puntos × ${S.H} vueltas` + (hasSl() ? ` · manga ${S.SW} × ${S.SH}` : ''); return;
   }
   if (cl.p==='s'){ st.textContent = `Manga · Vuelta ${cl.r+1} · Punto ${stitchNum(cl)}`; return; }
@@ -820,7 +1027,6 @@ colorIn.addEventListener('input', ()=>{ S.pal[S.cur]=colorIn.value; paintAll(); 
 function setKnit(on){
   S.knit.on=on;
   $('editBar').hidden=on; $('knitBar').hidden=!on;
-  $('kPiece').hidden=!hasSl();
   if (on){
     if (S.knit.p==='s' && !hasSl()) S.knit.p='b';
     const P=P_(S.knit.p); S.knit.r=Math.min(Math.max(0,S.knit.r),P.H-1);
@@ -829,32 +1035,33 @@ function setKnit(on){
   drawChart();
 }
 function renderKnit(){
-  const p=S.knit.p, P=P_(p), r=S.knit.r, runs=rowRuns(p,r);
+  const p=S.knit.p, P=P_(p), r=S.knit.r, pieces = p==='b' && bodyMode(r)==='pieces';
+  $('kPiece').hidden=!hasSl(); $('kHalf').hidden=!pieces; $('kSegs').hidden=!hasSl() && !pieces;
   for (const b of $('kPiece').children) b.classList.toggle('on', b.dataset.p===p);
-  const work=runs.filter(x=>!x.cut).reduce((a,x)=>a+x.n,0), colors=new Set(runs.filter(x=>!x.cut).map(x=>x.k));
+  for (const b of $('kHalf').children) b.classList.toggle('on', b.dataset.h===(S.knit.half==='front'?'front':'back'));
+  const rd=readRow(p,r), out=rowHTML(rd), notes=[];
   $('kRow').textContent = `Vuelta ${r+1} de ${P.H}`;
-  $('kInfo').textContent = `${work} puntos · de derecha a izquierda`;
-  $('kRuns').innerHTML = runs.map(x => x.cut ? `<span class="run cut">no se teje ×${x.n}</span>`
-    : `<span class="run ${colors.size>1 && x.n>PREF.fmax ? 'long':''}"><i style="background:${S.pal[x.k]}"></i>×${x.n}<small>${x.k+1}</small></span>`).join('');
-  $('kRuns').scrollLeft=0;
-  const notes=[];
-  if (p==='s' && S.st.sl==='largas' && r>0){ const d=sleeveCount(r)-sleeveCount(r-1); if (d>0) notes.push(`<b>Aumenta ${d/2} punto al inicio y ${d/2} al final</b> (bajo el brazo)`); }
-  if (p==='s' && r===0) notes.push(`Monta ${sleeveCount(0)} puntos para el puño`);
-  if (p==='b' && r===0) notes.push(`Monta ${S.W} puntos y une en redondo`);
-  if (p==='b'){ const ev=bodyEvents(); for (const [row,t] of ev) if (row===r) notes.push(`<b>${t}</b>`); }
-  if (colors.size>1 && runs.some(x=>!x.cut && x.n>PREF.fmax)) notes.push(`Los recuadros rojos dejan hebras largas: cruza las hebras por detrás a mitad del tramo`);
-  if (!notes.length) notes.push(colors.size>1 ? `${colors.size} colores en esta vuelta` : 'Vuelta de un solo color');
-  $('kNote').innerHTML = notes.join(' · ');
+  const dir = rd.ws ? 'por el revés, de izq. a der.' : (rd.mode==='round' ? 'en redondo, de derecha a izquierda' : 'por el derecho, de der. a izq.');
+  $('kInfo').textContent = `${out.count} puntos${out.steeks?` + ${out.steeks} puente${out.steeks>1?'s':''}`:''} · ${dir}`;
+  $('kRuns').innerHTML = out.html; $('kRuns').scrollLeft=0;
+  if (r===0) notes.push(`<b>${p==='s' ? `${ribRows()?'Con las agujas finas, monta':'Monta'} ${sleeveCount(0)} puntos y une en redondo, con el inicio de vuelta bajo el brazo` : castOnText()}</b>`);
+  if (r < ribRows()) notes.push(`<b>${ribText(out.colors, rd.ws)}</b>`);
+  if (r===ribRows() && r>0) notes.push('<b>Cambia a las agujas de la tensión</b>');
+  if (p==='b'){
+    const filt = pieces ? (e=> S.knit.half==='front' ? e.kind!=='escoteEsp' : (e.kind!=='escote' && e.kind!=='abertura')) : null;
+    for (const t of rowEventTexts(r, filt)) notes.push(`<b>${t}</b>`);
+    if (pieces && r===PLAN.split) notes.push('Teje primero la espalda completa y después el delantero');
+    if (out.steeks && (r===0 || rowHTML(readRow('b',r-1)).steeks===0)) notes.push('Los puentes se tejen alternando los colores de la vuelta; al final se refuerzan y se cortan');
+    if (r===P.H-1) notes.push(`<b>Última vuelta: ${isFlat()?'remata o deja los puntos en espera':'remata todos los puntos, incluidos los puentes'}. Después une los hombros</b>`);
+  } else {
+    if (S.st.sl==='largas' && r>0){ const d=sleeveCount(r)-sleeveCount(r-1); if (d>0) notes.push(`<b>Aumenta ${d/2} punto al inicio y ${d/2} al final de la vuelta</b> (bajo el brazo)`); }
+    if (r===P.H-1) notes.push(`<b>Última vuelta: remata. La manga se cose a una abertura de ${sisaDepthCm()} cm en el costado</b>`);
+  }
+  if (out.colors.length>2) notes.push(`<b class="bad">${out.colors.length} colores en esta vuelta: en Fair Isle se usan 2 por vuelta; con 3 la tela queda gruesa y rígida</b>`);
+  if (out.colors.length>1 && out.html.includes('run long')) notes.push('Los recuadros rojos dejan hebras largas: crúzalas por detrás a mitad del tramo');
+  if (!notes.length) notes.push(out.colors.length>1 ? `${out.colors.length} colores en esta vuelta` : 'Vuelta de un solo color');
+  $('kNote').innerHTML = notes.join('<br>');
   $('kPrev').disabled = r<=0; $('kNext').disabled = r>=P.H-1;
-}
-function bodyEvents(){
-  const ev=[], firstCutRow = test => { for (let r=0;r<S.H;r++) for (let c=0;c<S.W;c++) if (cutB[r*S.W+c] && test(c)) return r; return -1; };
-  const h=half(), q=S.W/4;
-  if (S.st.sl==='no'){ const a=firstCutRow(c=>c<S.W*.1 || Math.abs(c-h)<S.W*.1 || c>S.W*.9); if (a>=0) ev.push([a,'Empiezan las sisas: separa delantero y espalda']); }
-  if (S.st.open==='si') ev.push([0,'El delantero va abierto al centro']);
-  const n=firstCutRow(c=>Math.abs(c-q)<S.W*.12 && !(S.st.open==='si' && Math.abs(c+.5-q)<S.W*.006)); if (n>=0) ev.push([n,'Empieza el escote delantero']);
-  const b=firstCutRow(c=>Math.abs(c-3*q)<S.W*.12); if (b>=0) ev.push([b,'Empieza el escote de la espalda']);
-  return ev;
 }
 function showRow(){
   const R_=pieceRect(S.knit.p), y=R_.Y+(R_.H-1-S.knit.r)*R_.ch, h=cv.clientHeight;
@@ -864,6 +1071,7 @@ function showRow(){
 function stepRow(d){ const P=P_(S.knit.p); S.knit.r=Math.min(P.H-1,Math.max(0,S.knit.r+d)); renderKnit(); showRow(); save(); }
 $('kPrev').onclick=()=>stepRow(-1); $('kNext').onclick=()=>stepRow(1);
 $('kExit').onclick=()=>setKnit(false);
+$('kHalf').addEventListener('click',e=>{ const b=e.target.closest('[data-h]'); if(!b) return; S.knit.half=b.dataset.h; renderKnit(); drawChart(); save(); });
 $('kPiece').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(!b) return; S.knit.p=b.dataset.p; const P=P_(S.knit.p); S.knit.r=Math.min(S.knit.r,P.H-1); renderKnit(); showRow(); save(); });
 
 /* =========================================================
@@ -932,18 +1140,19 @@ function buildVest(){
   const pos=new Float32Array((NU+1)*(NV+1)*3), uv=new Float32Array((NU+1)*(NV+1)*2);
   let p=0,q=0;
   for (let j=0;j<=NV;j++){
-    const v=j/NV, F=S.st.fit, fk = F==='entallada' ? 1-.075*Math.exp(-(((v-.33)/.16)**2)) : F==='amplia' ? 1+.08*(1-ss(0,.85,v)) : 1;
+    const v=j/NV, fk=fitF(v), zu=(1-fk)/4;
     const bd=B*(1-.87*ss(.64,1,v))*fk, a=(1-.05*ss(.7,1,v))*(1-.035*(1-ss(0,.09,v)))*fk;
     for (let i=0;i<=NU;i++){
       const f=phis[i], cs=Math.cos(f);
       pos[p++]=a*cs; pos[p++]=v*Ht - Ht*.065*ss(.76,1,v)*Math.abs(cs) - Ht/2; pos[p++]=-bd*Math.sin(f)*(1-.035*(1-ss(0,.09,v)));
-      uv[q++]=i/NU; uv[q++]=v;
+      const sU=i/NU; uv[q++] = sU<.5 ? zu+sU*(1-4*zu) : .5+zu+(sU-.5)*(1-4*zu); uv[q++]=v;
     }
   }
   const idx=[];
   for (let j=0;j<NV;j++) for (let i=0;i<NU;i++){
-    if (cut((i+.5)/NU,(j+.5)/NV)) continue;
-    const a=j*(NU+1)+i, b=a+1, c=a+NU+1, d=c+1; idx.push(a,b,c, b,d,c);
+    const a=j*(NU+1)+i, b=a+1, c=a+NU+1, d=c+1;
+    if (openCut((uv[a*2]+uv[b*2]+uv[c*2]+uv[d*2])/4,(j+.5)/NV)) continue;
+    idx.push(a,b,c, b,d,c);
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
@@ -1065,7 +1274,7 @@ $('menu').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]'); if(!b) return; close('menu'); const a=b.dataset.a;
   if (a==='proj') openProjects();
   if (a==='style') openStyle();
-  if (a==='size'){ $('fW').value=S.W; $('fH').value=S.H; $('fS').value=S.sts; $('fR').value=S.rows; updRes(); open('sizeSheet'); }
+  if (a==='size'){ $('fW').value=S.W; $('fH').value=S.H; $('fS').value=S.sts; $('fR').value=S.rows; $('fRib').value=ribRows(); updRes(); open('sizeSheet'); }
   if (a==='yarn') openYarn();
   if (a==='photo') openPhoto();
   if (a==='share') openShare();
@@ -1083,12 +1292,19 @@ const STY = [
   ['neck','Escote',[['v','En V'],['redondo','Redondo'],['cerrado','Cerrado'],['cuadrado','Cuadrado']]],
   ['arm','Sisa',[['normal','Normal'],['amplia','Amplia']]],
   ['fit','Silueta',[['recto','Recta'],['entallada','Entallada'],['amplia','Holgada']]],
-  ['open','Delantero',[['no','Cerrado'],['si','Abierto (botones)']]]
+  ['open','Delantero',[['no','Cerrado'],['si','Abierto (botones)']]],
+  ['method','Cómo se teje',[['steek','En redondo con puentes'],['flat','En plano desde la sisa']]],
+  ['rib','Elástico',[['2x2','2 × 2'],['1x1','1 × 1']]]
 ];
 function renderStyle(){
   $('styleOpts').innerHTML = STY.map(([k,t,o])=>{
     if (k==='arm' && S.st.sl!=='no') return `<div class="opt"><b>${t}</b><p>Con mangas, la sisa es recta (manga caída), así que esta opción no se usa.</p></div>`;
-    let extra = (k==='sl' && S.st.sl==='largas') ? '<p style="margin-top:6px">La manga larga se teje desde el puño con aumentos bajo el brazo. Las zonas grises del gráfico de la manga son los puntos que aún no existen.</p>' : '';
+    let extra = (k==='sl' && S.st.sl==='largas') ? 'La manga larga se teje desde el puño con aumentos bajo el brazo. Las zonas grises del gráfico de la manga son los puntos que aún no existen.' : '';
+    if (k==='fit' && S.st.fit!=='recto') extra = 'La forma se teje con menguados y aumentos en los costados; el modo tejer y el PDF te dicen en qué vueltas.';
+    if (k==='method') extra = S.st.method==='steek' ? 'Lo tradicional en Fair Isle: todo en redondo. Sobre las sisas y el escote se tejen puentes de 7 puntos que al final se refuerzan y se cortan.'
+      : (S.st.open==='si' ? 'El cuerpo va en una pieza, de ida y vuelta, hasta las sisas; después espalda y delanteros por separado. Las vueltas del revés se leen de izquierda a derecha.' : 'En redondo hasta la sisa; después espalda y delantero por separado, de ida y vuelta. Las vueltas del revés se leen de izquierda a derecha.');
+    if (k==='rib') extra = `Se usa en el bajo${S.st.sl!=='no'?', los puños':''} y los bordes. Las vueltas de elástico se cambian en Tamaño y tensión.`;
+    if (extra) extra = `<p style="margin-top:6px">${extra}</p>`;
     return `<div class="opt"><b>${t}</b><div class="seg">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${S.st[k]===v?'on':''}">${l}</button>`).join('')}</div>${extra}</div>`;
   }).join('');
 }
@@ -1107,7 +1323,7 @@ $('fOk').onclick=()=>{
   const oh=half(), nh=W/2, ng=new Uint8Array(W*H).fill(0), off=Math.floor((nh-oh)/2);
   for (let rr=0; rr<Math.min(H,S.H); rr++) for (let p=0;p<2;p++) for (let c=0;c<oh;c++){
     const nc=c+off; if (nc<0||nc>=nh) continue; ng[rr*W+p*nh+nc]=S.grid[rr*S.W+p*oh+c]; }
-  Object.assign(S,{W,H,sts:s,rows:r,grid:ng}); undoS=[]; redoS=[]; updUndo();
+  Object.assign(S,{W,H,sts:s,rows:r,grid:ng}); S.st.ribRows=Math.max(0,Math.min(40,Math.round(+$('fRib').value||0))); undoS=[]; redoS=[]; updUndo();
   pix.width=S.W; pix.height=S.H; px=pix.getContext('2d');
   makeColorTex();
   shapeChanged(true);
@@ -1160,7 +1376,8 @@ function yarnCalc(){
     for (let r=0;r<P.H;r++){
       const cnt=new Map(); let work=0;
       for (let c=0;c<P.W;c++){ const i=r*P.W+c; if (P.cut[i]) continue; work++; cnt.set(P.g[i],(cnt.get(P.g[i])||0)+1); }
-      for (const [k,n] of cnt){ if (!per[k]) continue; per[k].sts+=n*mult; if (cnt.size>1) per[k].carry+=(work-n)*mult; }
+      const stk = (p==='b' && !isFlat()) ? STEEK*(PLAN.gaps[r].length + (PLAN.armRow>=0 && r>=PLAN.armRow ? 2 : 0)) : 0;
+      for (const [k,n] of cnt){ if (!per[k]) continue; per[k].sts+=n*mult + stk/cnt.size; if (cnt.size>1) per[k].carry+=(work-n)*mult; }
     }
   };
   piece('b',1); if (hasSl()) piece('s',2);
@@ -1376,11 +1593,80 @@ function showImg(t,src,name){ $('imgTitle').textContent=t; $('imgOut').src=src; 
 /* =========================================================
    Patrón en PDF
    ========================================================= */
+/* ---------- instrucciones completas del patrón ---------- */
+function fmtRows(rows){
+  const v=rows.map(r=>r+1);
+  if (v.length>=3){ const st=v[1]-v[0]; if (st>0 && v.every((x,i)=>!i||x-v[i-1]===st)) return `cada ${st} vuelta${st>1?'s':''}, de la ${v[0]} a la ${v[v.length-1]} (${v.length} veces)`; }
+  return (v.length>1?'vueltas ':'vuelta ')+v.join(', ');
+}
+function shoulderSts(){
+  const base=(S.H-1)*S.W, segs=[]; let n=0;
+  for (let c=half();c<S.W;c++){ if (cutB[base+c]){ if (n) segs.push(n); n=0; } else n++; }
+  if (n) segs.push(n); return segs;
+}
+/* largo (cm) del borde de los huecos de cierto tipo, medido en diagonal (como queda la tela) */
+function edgeCm(kinds){
+  const sw=10/S.sts, rh=10/S.rows, tracks=[];
+  for (let r=0;r<S.H;r++) for (const g of PLAN.gaps[r]){
+    if (!kinds.includes(g.kind)) continue;
+    let t=tracks.find(t=>t.last===r-1 && (t.kind===g.kind || (neckFam(t.kind)&&neckFam(g.kind))) && Math.abs(cdW(t.mid,g.mid))<S.W*.1);
+    if (!t){ t={kind:g.kind, len:g.len*sw, x0:g.c0, x1:g.c0+g.len}; tracks.push(t); }
+    else { const x0=t.x0+cdW(g.c0,t.x0), x1=x0+g.len; t.len+=Math.hypot((x0-t.x0)*sw,rh)+Math.hypot((x1-t.x1)*sw,rh); t.x0=x0; t.x1=x1; }
+    t.last=r; t.mid=g.mid;
+  }
+  return tracks.reduce((a,t)=>a+t.len,0);
+}
+function pickup(cm){ const m=S.st.rib==='1x1'?2:4; return Math.max(m, Math.round(cm*S.sts/10*.9/m)*m); }
+function patternSteps(){
+  const secs=[], flat=isFlat(), rr=ribRows(), ribName = S.st.rib==='1x1'?'1×1':'2×2', bandRows=rr||6;
+  secs.push(['Materiales', [`Agujas circulares del número que da la tensión (${S.sts} puntos y ${S.rows} vueltas en 10 cm) y otras 0,5 a 1 mm más finas para los elásticos.`, 'Marcadores de punto y una aguja lanera.']]);
+  const body=[castOnText()+'.'];
+  if (rr) body.push(`Vueltas 1 a ${rr}: elástico ${ribName} siguiendo los colores del gráfico. Si la vuelta tiene dos colores, los puntos de uno van al derecho y los del otro al revés.`, `Vuelta ${rr+1}: cambia a las agujas de la tensión y sigue el gráfico.`);
+  body.push(flat ? 'En redondo, lee cada vuelta de derecha a izquierda. En las partes en plano, las vueltas del derecho se leen de derecha a izquierda y las del revés de izquierda a derecha, con puntos del revés.'
+    : 'Lee cada vuelta de derecha a izquierda. Los puentes se tejen alternando los dos colores de la vuelta y no aparecen en el gráfico.');
+  const map=new Map(), shp={}, skip = e => flat && ((e.type==='dec' && ['sisa','escote','escoteEsp'].includes(e.kind)) || (e.type==='start' && e.kind==='sisa'));
+  for (let r=0;r<S.H;r++){
+    for (const t of rowEventTexts(r, e=>!skip(e))){ if (!map.has(t)) map.set(t,[r]); else map.get(t).push(r); }
+    if (flat) for (const e of PLAN.ev[r]) if (skip(e)){
+      const k=shp[e.kind]||(shp[e.kind]={bo:[],dec:[],r0:r,seen:new Set()}); if (k.seen.has(r)) continue; k.seen.add(r);
+      if (e.type==='start'){ const h2=Math.round(e.n/2); k.bo.push(h2,h2); map.set('Divide la espalda y el delantero: desde aquí se tejen por separado, en plano', [r]); continue; }
+      const d=Math.max(e.l,e.r); if (d>=2) k.bo.push(d,d); else k.dec.push(r);
+    }
+  }
+  for (const [k,v] of Object.entries(shp)){
+    const where = k==='sisa' ? 'Sisas, en cada pieza' : `${KL[k]}, en cada lado`;
+    const parts=[]; if (v.bo.length) parts.push(`cierra al inicio de las vueltas siguientes ${v.bo.join(', ')} puntos (un borde en cada vuelta)`);
+    if (v.dec.length) parts.push(`mengua 1 punto en ${k==='sisa'?'cada extremo':'el borde del escote'} ${v.bo.length ? `${v.dec.length} ${v.dec.length===1?'vez':'veces'}, repartidas entre las vueltas ${v.dec[0]+1} y ${v.dec[v.dec.length-1]+1}` : `en las ${fmtRows(v.dec)}`}`);
+    map.set(`${where}: ${parts.join('; después ')}`, [v.r0]);
+  }
+  for (const [t,rows] of [...map].sort((a,b)=>a[1][0]-b[1][0])) body.push(t.startsWith('Sisas, en cada pieza')||t.includes(', en cada lado:') ? t+'.' : `${t}: ${fmtRows(rows)}.`);
+  if (flat && PLAN.split<S.H) body.push('Desde la división, teje primero la espalda completa y después el delantero, cada uno con sus menguados.');
+  body.push(`Vuelta ${S.H}: ${flat?'remata o deja los puntos en espera':'remata todos los puntos, incluidos los puentes'}.`);
+  secs.push(['Cuerpo', body]);
+  if (hasSl()){
+    const sl=[`${rr?'Con las agujas finas, monta':'Monta'} ${sleeveCount(0)} puntos y une en redondo, con el inicio de vuelta bajo el brazo.${rr?` Teje ${rr} vueltas de elástico ${ribName} y cambia a las agujas de la tensión.`:''}`];
+    if (S.st.sl==='largas'){ const inc=[]; for (let r=1;r<S.SH;r++) if (sleeveCount(r)>sleeveCount(r-1)) inc.push(r); if (inc.length) sl.push(`Aumenta 1 punto a cada lado del inicio de vuelta: ${fmtRows(inc)}. Terminas con ${S.SW} puntos.`); }
+    sl.push(`Sigue el gráfico de la manga hasta la vuelta ${S.SH} y remata. Teje dos mangas iguales.`);
+    secs.push(['Mangas', sl]);
+  }
+  const fin=[];
+  if (!flat && (PLAN.gaps.some(g=>g.length) || PLAN.armRow>=0)) fin.push('Puentes: refuerza cada puente con dos costuras (a máquina o a ganchillo) a cada lado del punto central y córtalo por el medio.');
+  const sh=shoulderSts(); if (sh.length) fin.push(`Hombros: une delantero y espalda con remate de tres agujas (${sh.length===2 && sh[0]===sh[1] ? sh[0]+' puntos por hombro' : sh.join(' y ')+' puntos'}).`);
+  const neck=edgeCm(['escote','escoteEsp']);
+  if (neck>0) fin.push(`Cuello: recoge ${pickup(neck)} puntos alrededor del escote${S.st.neck==='v'?'. Marca el punto central de la V y mengua a cada lado de él en cada vuelta':''}. Teje ${bandRows} vueltas de elástico ${ribName} con las agujas finas y remata sin apretar.`);
+  if (S.st.sl==='no'){ const arm=edgeCm(['sisa'])/2; if (arm>0) fin.push(`Sisas: recoge ${pickup(arm)} puntos en cada sisa, teje ${bandRows} vueltas de elástico ${ribName} y remata.`); }
+  if (S.st.open==='si'){ const fb=edgeCm(['abertura'])/2; if (fb>0) fin.push(`Tapetas: recoge ${pickup(fb)} puntos en cada borde del delantero y teje ${bandRows} vueltas de elástico. En una de las tapetas, haz los ojales a mitad de altura y repártelos de forma pareja.`); }
+  if (hasSl()) fin.push(`Mangas: cose cada manga a la abertura del costado (${sisaDepthCm()} cm desde el hombro hacia abajo), con el centro de la manga en la costura del hombro.`);
+  fin.push('Esconde las hebras y bloquea la prenda: lávala, estírala a la medida y déjala secar en plano.');
+  secs.push(['Terminación', fin]);
+  return secs;
+}
+
 function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
 const STYLE_TXT = () => {
   const n={v:'en V',redondo:'redondo',cerrado:'cerrado',cuadrado:'cuadrado'}[S.st.neck], f={recto:'recta',entallada:'entallada',amplia:'holgada'}[S.st.fit];
   const sl={no:'sin mangas',cortas:'manga corta',largas:'manga larga'}[S.st.sl];
-  return `${S.st.sl==='no'?'Chaleco':'Suéter'} ${sl}, escote ${n}, silueta ${f}${S.st.open==='si'?', delantero abierto':''}`;
+  return `${S.st.sl==='no'?'Chaleco':'Suéter'} ${sl}, escote ${n}, silueta ${f}${S.st.open==='si'?', delantero abierto':''}, ${isFlat()?'en plano desde la sisa':'en redondo con puentes'}`;
 };
 async function makePDF(){
   toast('Preparando el PDF…', 6000);
@@ -1412,19 +1698,16 @@ async function makePDF(){
       const [r,g,b]=hex2rgb(S.pal[x.k]); doc.setFillColor(r,g,b); doc.setDrawColor(150); doc.rect(M,y-3.6,5,5,'FD');
       doc.text(`Color ${x.k+1}`,M+8,y); doc.text(`${Math.round(x.m)} m`,M+70,y,{align:'right'}); doc.text(`${Math.round(x.g)} g`,M+100,y,{align:'right'}); doc.text(String(Math.max(1,Math.ceil(x.balls))),M+128,y,{align:'right'}); doc.text(S.pal[x.k],M+140,y); y+=6.5;
     }
-    y+=4; doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('Cómo tejerlo', M, y); y+=6; doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
-    const steps=[`Cuerpo: monta ${S.W} puntos, une en redondo y teje desde la vuelta 1 (abajo) hacia arriba.`,
-      'Lee cada vuelta del gráfico de derecha a izquierda. Los cuadros grises no se tejen.'];
-    for (const [r,t] of bodyEvents()) steps.push(`Vuelta ${r+1}: ${t.toLowerCase()}.`);
-    if (hasSl()){
-      steps.push(`Mangas (2): monta ${sleeveCount(0)} puntos, une en redondo y teje el gráfico de la manga.`);
-      if (S.st.sl==='largas'){ const inc=[]; for (let r=1;r<S.SH;r++) if (sleeveCount(r)>sleeveCount(r-1)) inc.push(r+1);
-        if (inc.length) steps.push(`Aumenta 1 punto a cada lado del inicio de vuelta (bajo el brazo) en las vueltas: ${inc.join(', ')}. Terminas con ${S.SW} puntos.`); }
-      steps.push('Une las mangas al cuerpo en el costado superior (manga caída).');
+    y+=4; doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('Cómo tejerlo', M, y); y+=7;
+    const secs=patternSteps(), fl=floatFlags('b'), fs=hasSl()?floatFlags('s'):{count:0,multi:[]};
+    if (fl.count+fs.count) secs[1][1].push(`Hay ${fl.count+fs.count} tramos con hebras de más de ${PREF.fmax} puntos: cruza la hebra por detrás a mitad del tramo.`);
+    if (fl.multi.length+fs.multi.length) secs[1][1].push(`Atención: ${fl.multi.length+fs.multi.length} vueltas usan más de 2 colores.`);
+    for (const [hd,items] of secs){
+      if (y>268){ doc.addPage(); y=M+4; }
+      doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(hd, M, y); y+=5.5; doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+      for (const s of items){ const lines=doc.splitTextToSize('• '+s, W-2*M); if (y+lines.length*5>285){ doc.addPage(); y=M+4; } doc.text(lines, M, y); y+=lines.length*5+1.5; }
+      y+=2.5;
     }
-    const fl=floatFlags('b').count + (hasSl()?floatFlags('s').count:0);
-    steps.push(fl ? `Hay ${fl} tramos con hebras de más de ${PREF.fmax} puntos: cruza la hebra por detrás a mitad del tramo.` : `No hay hebras sueltas de más de ${PREF.fmax} puntos.`);
-    for (const s of steps){ const lines=doc.splitTextToSize('• '+s, W-2*M); if (y+lines.length*5>285){ doc.addPage(); y=M; } doc.text(lines, M, y); y+=lines.length*5+1.5; }
 
     const page=(title, canvas, note)=>{
       const land = canvas.width > canvas.height*1.05;
@@ -1438,8 +1721,8 @@ async function makePDF(){
       S.pal.forEach((col,i)=>{ const [r,g,b]=hex2rgb(col); doc.setFillColor(r,g,b); doc.setDrawColor(150); doc.rect(lx,ly-3.5,5,5,'FD'); doc.text(String(i+1),lx+6.5,ly); lx+=14; });
     };
     const cell = 14, h=half();
-    page('Delantero', chartCanvas('b',0,h,cell), `Puntos 1–${h} de derecha a izquierda · vueltas 1–${S.H} de abajo hacia arriba`);
-    page('Espalda', chartCanvas('b',h,S.W,cell), `Puntos 1–${h} de derecha a izquierda · vueltas 1–${S.H} de abajo hacia arriba`);
+    page('Delantero', chartCanvas('b',0,h,cell), `Puntos 1–${h} de derecha a izquierda · vueltas 1–${S.H} de abajo hacia arriba${ribRows()?` · vueltas 1–${ribRows()}: elástico`:''}`);
+    page('Espalda', chartCanvas('b',h,S.W,cell), `Puntos 1–${h} de derecha a izquierda · vueltas 1–${S.H} de abajo hacia arriba${ribRows()?` · vueltas 1–${ribRows()}: elástico`:''}`);
     if (hasSl()) page('Manga (tejer 2)', chartCanvas('s',0,S.SW,cell), `${S.SW} puntos en la parte alta · desde el puño (abajo) hacia arriba · lo gris aún no se teje`);
     const n=doc.getNumberOfPages(); for (let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(140); doc.text(`${projName} · Taller de punto · ${i}/${n}`, M, (doc.internal.pageSize.getHeight())-6); }
     doc.save(fileBase()+'-patron.pdf');

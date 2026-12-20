@@ -12,12 +12,14 @@ Funciona en el navegador del celular, se puede instalar ("Agregar a pantalla de 
 - **Estilo:** sin mangas, manga corta o larga; escote en V, redondo, cerrado o cuadrado; sisa, silueta y delantero abierto.
 - **Motivos:** biblioteca de rombos, copos, estrellas, corazones, árboles y cenefas, sueltos o repetidos a lo ancho.
 - **De foto a gráfico:** convierte una imagen en puntos, con tu paleta o con los colores de la imagen.
-- **Modo tejer:** sigue el gráfico vuelta a vuelta, leído de derecha a izquierda, con avisos de sisas, escote y aumentos de manga.
-- **Hebras largas:** marca en rojo los tramos que dejan hebras sueltas más largas que el máximo que elijas.
+- **Modo tejer:** sigue el gráfico vuelta a vuelta, con las repeticiones agrupadas («repite estos 16 puntos × 5»), marcas de espalda y delantero, el elástico, los cierres y menguados de cada vuelta, y la dirección de lectura (en plano, las vueltas del revés van de izquierda a derecha).
+- **Construcción:** en redondo con puentes (lo tradicional en Fair Isle) o en plano desde la sisa; cárdigan con puente delantero o tejido en una pieza.
+- **Silueta real:** la cintura entallada o la forma holgada se tejen con menguados y aumentos en los costados.
+- **Hebras largas y colores:** marca en rojo los tramos que dejan hebras sueltas demasiado largas y las vueltas con más de 2 colores.
 - **Lana:** estima metros, gramos y ovillos de cada color.
 - **Proyectos:** guarda varios diseños en el navegador.
 - **Compartir:** genera un enlace con el diseño dentro; quien lo abre recibe una copia.
-- **Patrón en PDF:** portada con medidas, lana e instrucciones, y gráficos del delantero, la espalda y la manga.
+- **Patrón en PDF:** materiales, montaje, elástico, cierres y menguados agrupados, mangas y terminación (puentes, hombros, cuello, sisas, tapetas y montaje de mangas, con los puntos a recoger calculados), más los gráficos de cada pieza.
 
 Los diseños se guardan en el navegador de cada persona (localStorage); no hay servidor ni cuentas.
 
