@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Taller de punto</title>
+<meta name="description" content="Diseña gráficos de colorwork y míralos al instante en un chaleco o suéter 3D.">
+<meta name="theme-color" content="#f0603f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taller de punto">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f0f5;--panel:#fff;--ink:#241d2a;--mute:#6e6577;--line:#ddd4e2;--stage:#e7dfeb;--acc:#f0603f;--chip:#efe9f2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c1820;--panel:#28222e;--ink:#f3edf6;--mute:#a99fb3;--line:#3c3445;--stage:#141117;--chip:#332b3a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1c1820;--panel:#28222e;--ink:#f3edf6;--mute:#a99fb3;--line:#3c3445;--stage:#141117;--chip:#332b3a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{flex:1;line-height:1.1}
+.brand b{font-weight:800;font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{color:var(--mute);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px}
+.seg button{padding:7px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute);min-height:34px}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
+.icon{width:40px;height:40px;border-radius:10px;display:grid;place-items:center}
+.icon svg{width:22px;height:22px}
+</style>
+<header>
+  <div class="brand"><b>Taller de punto</b><small id="meas">Contorno — · Largo —</small></div>
+  <div class="seg" id="seg">
+    <button data-v="both" class="on">Ambos</button><button data-v="3d">3D</button><button data-v="chart">Gráfico</button>
+  </div>
+  <button class="icon" id="menuBtn" aria-label="Menú"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+</header>
+
+<style>
+#work{flex:1;display:grid;grid-template-rows:40% 1fr;min-height:0}
+body.v-3d #work{grid-template-rows:1fr 0}
+body.v-chart #work{grid-template-rows:0 1fr}
+@media(min-width:860px){#work{grid-template-rows:1fr;grid-template-columns:42% 1fr}body.v-3d #work{grid-template-columns:1fr 0;grid-template-rows:1fr}body.v-chart #work{grid-template-columns:0 1fr;grid-template-rows:1fr}}
+.pane{position:relative;overflow:hidden;min-height:0}
+#stage{background:radial-gradient(circle at 50% 35%,var(--panel),var(--stage) 75%)}
+#stage canvas,#chartPane canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#chartPane{background:var(--stage);border-top:1px solid var(--line)}
+@media(min-width:860px){#chartPane{border-top:0;border-left:1px solid var(--line)}}
+.float{position:absolute;display:flex;gap:6px;z-index:2}
+.pill{background:var(--panel);border-radius:999px;box-shadow:0 2px 8px #0003;padding:6px 12px;font-size:13px;font-weight:600;min-height:36px;display:flex;align-items:center;gap:6px}
+.pill.on{background:var(--acc);color:#fff}
+#status{left:10px;top:10px;pointer-events:none;color:var(--mute)}
+#zoom{right:10px;bottom:10px;flex-direction:column}
+#zoom button{width:42px;height:42px;padding:0;justify-content:center;font-size:20px}
+#v3tools{right:10px;top:10px}
+#v3hint{left:10px;top:14px;max-width:40%;line-height:1.3;font-size:12px;color:var(--mute);pointer-events:none}
+#no3d{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:var(--mute)}
+</style>
+<main id="work">
+  <section class="pane" id="stage">
+    <canvas id="v3"></canvas>
+    <div class="float" id="v3tools"><button class="pill on" id="spin">Girar</button><button class="pill" id="front">Frente</button><button class="pill" id="styleBtn">Estilo</button></div>
+    <div class="float" id="v3hint">Arrastra para girar · pellizca para acercar</div>
+    <div id="no3d">No se pudo cargar la vista 3D. Revisa tu conexión y vuelve a abrir la página.</div>
+  </section>
+  <section class="pane" id="chartPane">
+    <canvas id="chart"></canvas>
+    <div class="float pill" id="status">Toca la cuadrícula para pintar</div>
+    <div class="float" id="zoom"><button class="pill" id="zin" aria-label="Acercar">+</button><button class="pill" id="zout" aria-label="Alejar">−</button><button class="pill" id="zfit" aria-label="Ajustar" style="font-size:13px">⤢</button></div>
+  </section>
+</main>
+
+<style>
+footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.row::-webkit-scrollbar{display:none}
+.tool{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px;border-radius:10px;min-width:54px;font-size:11px;font-weight:600;color:var(--mute)}
+.tool svg{width:22px;height:22px}
+.tool.on{background:var(--chip);color:var(--ink)}
+.tool.tg.on{background:var(--acc);color:#fff}
+.tool:disabled{opacity:.35}
+.sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
+#pal{margin-top:6px;align-items:center}
+.sw{flex:none;width:40px;height:40px;border-radius:10px;border:2px solid #0002;position:relative}
+.sw.on{outline:3px solid var(--acc);outline-offset:2px}
+.sw.on::after{content:"✎";position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 0 3px #000a;font-size:15px}
+.add{flex:none;width:40px;height:40px;border-radius:10px;border:2px dashed var(--line);font-size:22px;color:var(--mute)}
+.palnote{flex:none;font-size:11.5px;color:var(--mute);padding:0 6px;line-height:1.2;max-width:120px}
+#colorIn{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;bottom:0;left:0}
+</style>
+<footer>
+  <div class="row" id="tools"></div>
+  <div class="row" id="pal"></div>
+  <input type="color" id="colorIn" aria-label="Color de lana">
+</footer>
+
+<style>
+.sheet{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.open{display:flex}
+.card{background:var(--panel);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:88dvh;overflow:auto}
+.card h2{margin:0 0 12px;font-size:20px;font-weight:800}
+.card p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.mi{display:flex;width:100%;text-align:left;padding:13px 12px;border-radius:12px;font-size:16px;font-weight:600;gap:10px;align-items:center}
+.mi:active{background:var(--chip)}
+.mi span{color:var(--mute);font-weight:400;font-size:13px;display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+input[type=number]{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.opt{margin-bottom:14px}.opt b{display:block;font-size:14px;margin-bottom:6px}.opt .seg{flex-wrap:wrap}.opt .seg button{flex:1;min-height:40px}
+.res{background:var(--chip);border-radius:12px;padding:10px 12px;font-weight:600;margin-bottom:12px}
+.btns{display:flex;gap:8px;justify-content:flex-end}
+.btn{padding:11px 18px;border-radius:12px;font-weight:700;background:var(--chip);min-height:44px}
+.btn.pri{background:var(--acc);color:#fff}
+#imgOut{width:100%;border-radius:10px;border:1px solid var(--line);background:#fff;margin-bottom:12px}
+</style>
+<div class="sheet" id="menu"><div class="card">
+  <h2>Opciones</h2>
+  <button class="mi" data-a="style">👕<div>Estilo del chaleco<span>Escote, sisa, silueta y abertura</span></div></button>
+  <button class="mi" data-a="size">📐<div>Tamaño y tensión<span>Puntos, vueltas y muestra de 10 cm</span></div></button>
+  <button class="mi" data-a="png">🖼️<div>Guardar gráfico como imagen<span>Con cuadrícula y números de vuelta</span></div></button>
+  <button class="mi" data-a="shot">📸<div>Foto del chaleco 3D</div></button>
+  <button class="mi" data-a="demo">🧶<div>Cargar diseño de ejemplo<span>Bandas Fair Isle con rombos</span></div></button>
+  <button class="mi" data-a="blank">⬜<div>Empezar en blanco<span>Rellena todo con el color elegido</span></div></button>
+  <div class="btns"><button class="btn" data-close>Cerrar</button></div>
+</div></div>
+
+<div class="sheet" id="styleSheet"><div class="card">
+  <h2>Estilo del chaleco</h2>
+  <p>Los cambios se ven al instante en el 3D y en el gráfico.</p>
+  <div id="styleOpts"></div>
+  <div class="btns"><button class="btn pri" data-close>Listo</button></div>
+</div></div>
+
+<div class="sheet" id="sizeSheet"><div class="card">
+  <h2>Tamaño y tensión</h2>
+  <p>El gráfico cubre todo el contorno: la mitad izquierda es el delantero y la derecha, la espalda.</p>
+  <div class="grid2">
+    <label>Puntos de contorno<input type="number" id="fW" min="40" max="260" step="2" inputmode="numeric"></label>
+    <label>Vueltas de largo<input type="number" id="fH" min="30" max="220" inputmode="numeric"></label>
+    <label>Puntos en 10 cm<input type="number" id="fS" min="8" max="45" step="0.5" inputmode="decimal"></label>
+    <label>Vueltas en 10 cm<input type="number" id="fR" min="8" max="60" step="0.5" inputmode="decimal"></label>
+  </div>
+  <div class="res" id="fRes"></div>
+  <div class="btns"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="fOk">Aplicar</button></div>
+</div></div>
+
+<div class="sheet" id="imgSheet"><div class="card">
+  <h2 id="imgTitle">Imagen</h2>
+  <p>Mantén presionada la imagen para guardarla o compartirla.</p>
+  <img id="imgOut" alt="Imagen exportada">
+  <div class="btns"><button class="btn" data-close>Cerrar</button></div>
+</div></div>
+
+<script src="vendor/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'taller-chaleco-v1';
+const DEF_PAL = ['#efe7d6','#22304f','#b4532f','#d9a330','#2f7d7b','#8b909a','#d88d9c','#2a2428'];
+const DEF_ST = {neck:'v',arm:'normal',fit:'recto',open:'no',sl:'no'};
+const S = { W:172, H:144, sts:18, rows:24, st:{...DEF_ST}, pal:DEF_PAL.slice(), grid:null, SW:0, SH:0, sg:null, cur:1, tool:'pen', mirror:false, back:false };
+let undoS = [], redoS = [];
+const GAP = 8;                       // celdas entre cuerpo y manga en el gráfico
+const half = () => S.W/2;
+const ratio = () => S.sts / S.rows;
+const hasSl = () => S.st.sl !== 'no' && !!S.sg;
+
+/* ---------- forma (compartida por gráfico y 3D) ---------- */
+function cut(u, v){
+  const T = S.st, du = Math.min(u, 1-u, Math.abs(u-.5));
+  if (T.sl === 'no'){
+    const va = T.arm==='amplia' ? .5 : .58, aw = T.arm==='amplia' ? .09 : .075;
+    if (v > va && du < aw*Math.sqrt(Math.min(1,(v-va)/.06))) return true;      // sisas (sin mangas)
+  }
+  const fu = Math.abs(u-.25);
+  if (T.open==='si' && fu < .0045) return true;                                 // delantero abierto
+  if (T.neck==='v'){ if (v > .6 && fu < .115*(v-.6)/.4) return true; }
+  else if (T.neck==='redondo'){ if ((fu/.11)**2 + ((1-v)/.2)**2 < 1) return true; }
+  else if (T.neck==='cerrado'){ if ((fu/.085)**2 + ((1-v)/.075)**2 < 1) return true; }
+  else if (T.neck==='cuadrado'){ if (fu < .1 && v > .8) return true; }
+  const bu = Math.abs(u-.75);
+  if (bu < .115 && v > 1-.065*(1-(bu/.115)**2)) return true;                    // escote espalda
+  return false;
+}
+
+/* ---------- mangas: tamaño y contenido ---------- */
+function sleeveDims(){ return [Math.max(12, Math.round(S.W*.36/2)*2), Math.max(8, Math.round(S.H*(S.st.sl==='largas' ? .8 : .22)))]; }
+function ensureSleeve(){
+  if (S.st.sl === 'no') return;
+  const [SW,SH] = sleeveDims();
+  if (S.sg && S.SW===SW && S.SH===SH) return;
+  const ng = new Uint8Array(SW*SH), h = half();
+  for (let r=0;r<SH;r++) for (let c=0;c<SW;c++){
+    ng[r*SW+c] = (S.sg && r<S.SH && c<S.SW) ? S.sg[r*S.SW+c] : S.grid[Math.min(r,S.H-1)*S.W + (c % h)];
+  }
+  S.SW=SW; S.SH=SH; S.sg=ng;
+}
+
+/* ---------- lienzos base ---------- */
+const pix = document.createElement('canvas'); let px;
+const pixS = document.createElement('canvas'); let pxS;
+const mask = document.createElement('canvas');
+function hex2rgb(h){ const n=parseInt(h.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+function buildCanvases(){
+  pix.width = S.W; pix.height = S.H; px = pix.getContext('2d');
+  buildSleeveCanvas(); buildMask(); paintAll();
+}
+function buildSleeveCanvas(){
+  pixS.width = Math.max(1,S.SW); pixS.height = Math.max(1,S.SH); pxS = pixS.getContext('2d');
+}
+function buildMask(){
+  mask.width = S.W; mask.height = S.H;
+  const m = mask.getContext('2d'), id = m.createImageData(S.W,S.H);
+  for (let r=0;r<S.H;r++) for (let c=0;c<S.W;c++){
+    if (cut((c+.5)/S.W,(r+.5)/S.H)){
+      const o = ((S.H-1-r)*S.W+c)*4; id.data[o]=205; id.data[o+1]=198; id.data[o+2]=210; id.data[o+3]=200;
+    }
+  }
+  m.putImageData(id,0,0);
+}
+function paintGrid(ctx,g,W,H){
+  if (!g) return;
+  const id = ctx.createImageData(W,H), rgb = S.pal.map(hex2rgb);
+  for (let r=0;r<H;r++) for (let c=0;c<W;c++){
+    const k = rgb[g[r*W+c]] || rgb[0], o = ((H-1-r)*W+c)*4;
+    id.data[o]=k[0]; id.data[o+1]=k[1]; id.data[o+2]=k[2]; id.data[o+3]=255;
+  }
+  ctx.putImageData(id,0,0);
+}
+function paintAll(){ paintGrid(px,S.grid,S.W,S.H); if (S.sg) paintGrid(pxS,S.sg,S.SW,S.SH); }
+function P_(p){ return p==='s' ? {g:S.sg,W:S.SW,H:S.SH,x:pxS} : {g:S.grid,W:S.W,H:S.H,x:px}; }
+function setCell(p,c,r,k){
+  const P=P_(p); if (!P.g || c<0||r<0||c>=P.W||r>=P.H) return false;
+  const i = r*P.W+c; if (P.g[i]===k) return false;
+  P.g[i]=k; P.x.fillStyle=S.pal[k]; P.x.fillRect(c,P.H-1-r,1,1); return true;
+}
+function snap(){ return { b:S.grid.slice(), s:S.sg ? S.sg.slice() : null, SW:S.SW, SH:S.SH }; }
+function useSnap(n){
+  S.grid = n.b;
+  if (n.s && n.SW===S.SW && n.SH===S.SH) S.sg = n.s;
+  paintAll();
+}
+
+/* ---------- diseño de ejemplo ---------- */
+function demoGrid(W,H,h){
+  const g = new Uint8Array(W*H);
+  for (let r0=0;r0<H;r0++) for (let c=0;c<W;c++){
+    const lc = c % h, r = r0<8 ? r0 : 8 + (r0-8)%56; let k = 0;
+    if (r < 8) k = lc%2 ? 2 : 1;
+    else if (r>=11 && r<=13) k = ((lc+r)%4===0) ? 1 : 0;
+    else if (r>=17 && r<=31){ const dx=Math.abs(lc%16-8), dy=Math.abs(r-24), d=dx+dy; k = d%4===0 ? 0 : (d%4===2 ? 3 : 1); }
+    else if (r>=35 && r<=37) k = ((lc+(r===36?2:0))%4===0) ? 2 : 0;
+    else if (r>=41 && r<=53){ const dx=Math.abs((lc+4)%12-6), dy=Math.abs(r-47), d=dx+dy; k = d<=1 ? 3 : (d===4||d===5 ? 0 : 4); }
+    else if (r>=57 && r<=59) k = ((lc+r)%4===0) ? 1 : 0;
+    else k = ((lc%6===0 && r%6===0) || (lc%6===3 && r%6===3)) ? 1 : 0;
+    g[r0*W+c] = k;
+  }
+  return g;
+}
+const demo = () => demoGrid(S.W,S.H,half());
+
+/* ---------- guardar ---------- */
+const enc = g => { let s=''; for (const k of g) s+=String.fromCharCode(48+k); return s; };
+const dec = (s,n) => { const g=new Uint8Array(n); for (let i=0;i<s.length;i++) g[i]=s.charCodeAt(i)-48; return g; };
+function serialize(){ return {W:S.W,H:S.H,sts:S.sts,rows:S.rows,st:S.st,pal:S.pal,cur:S.cur,g:enc(S.grid),SW:S.SW,SH:S.SH,sg:S.sg?enc(S.sg):''}; }
+function restore(d){
+  if (!d || !d.g || d.g.length !== d.W*d.H) return false;
+  Object.assign(S,{W:d.W,H:d.H,sts:d.sts,rows:d.rows,pal:d.pal.slice(),cur:Math.min(d.cur||0,d.pal.length-1),st:Object.assign({...DEF_ST},d.st||{})});
+  S.grid = dec(d.g, d.W*d.H);
+  if (d.sg && d.SW && d.SH && d.sg.length===d.SW*d.SH){ S.SW=d.SW; S.SH=d.SH; S.sg=dec(d.sg,d.SW*d.SH); }
+  return true;
+}
+let saveT;
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify(serialize())); }catch(e){} },400); }
+window.claude?.hot?.snapshot?.(()=>serialize());
+
+/* ---------- vista del gráfico ---------- */
+const cv = $('chart'), cx = cv.getContext('2d');
+const V = { s:6, ox:0, oy:0 };
+let dpr = 1, chartDirty = false;
+const totalCols = () => S.W + (hasSl() ? GAP + S.SW : 0);
+const sx0 = () => S.W + GAP;        // columna donde empieza la manga
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function fitChart(){
+  const w=cv.clientWidth, h=cv.clientHeight; if (!w||!h) return;
+  const TC = totalCols(), s = Math.min((w-(hasSl()?80:56))/TC, (h-70)/(S.H*ratio()));
+  V.s = Math.max(.6,s); V.ox = (w - TC*V.s)/2 + 8; V.oy = (h - S.H*V.s*ratio())/2 + 8;
+  drawChart();
+}
+function sizeChart(){
+  dpr = Math.min(3, devicePixelRatio||1);
+  cv.width = Math.round(cv.clientWidth*dpr); cv.height = Math.round(cv.clientHeight*dpr);
+}
+function gridLines(g, X, Y, cols, rows, cw, ch, w, h, fine){
+  const xL=Math.max(X,0), xR=Math.min(X+cols*cw,w), yT=Math.max(Y,0), yB=Math.min(Y+rows*ch,h);
+  if (xR<=xL || yB<=yT) return;
+  const ln=(a,b,c,d)=>{ g.moveTo(a,b); g.lineTo(c,d); };
+  if (fine){
+    g.beginPath(); g.lineWidth=1; g.strokeStyle='rgba(0,0,0,.16)';
+    for (let c=1;c<cols;c++) if (c%10){ const x=Math.round(X+c*cw)+.5; if (x>=xL&&x<=xR) ln(x,yT,x,yB); }
+    for (let r=1;r<rows;r++) if (r%10){ const y=Math.round(Y+(rows-r)*ch)+.5; if (y>=yT&&y<=yB) ln(xL,y,xR,y); }
+    g.stroke();
+  }
+  g.beginPath(); g.lineWidth=1; g.strokeStyle='rgba(0,0,0,.42)';
+  for (let c=10;c<cols;c+=10){ const x=Math.round(X+c*cw)+.5; if (x>=xL&&x<=xR) ln(x,yT,x,yB); }
+  for (let r=10;r<rows;r+=10){ const y=Math.round(Y+(rows-r)*ch)+.5; if (y>=yT&&y<=yB) ln(xL,y,xR,y); }
+  g.stroke();
+}
+function drawChart(){
+  chartDirty = false;
+  const w=cv.clientWidth, h=cv.clientHeight;
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.fillStyle = cssVar('--stage'); cx.fillRect(0,0,w,h);
+  const cw=V.s, ch=V.s*ratio(), TW=S.W*cw, TH=S.H*ch, ink=cssVar('--ink'), mute=cssVar('--mute');
+  cx.imageSmoothingEnabled = false;
+  cx.drawImage(pix, V.ox, V.oy, TW, TH);
+  cx.drawImage(mask, V.ox, V.oy, TW, TH);
+  gridLines(cx, V.ox, V.oy, S.W, S.H, cw, ch, w, h, cw>=5);
+  cx.lineWidth=2.5; cx.strokeStyle=cssVar('--acc');
+  cx.beginPath(); const xm=V.ox+half()*cw; cx.moveTo(xm,V.oy-14); cx.lineTo(xm,V.oy+TH); cx.stroke();
+  cx.lineWidth=1.5; cx.strokeStyle=ink; cx.strokeRect(V.ox,V.oy,TW,TH);
+  cx.fillStyle=mute; cx.font='600 12px Figtree,system-ui,sans-serif'; cx.textBaseline='bottom'; cx.textAlign='center';
+  cx.fillText('Delantero', V.ox+TW/4, V.oy-3); cx.fillText('Espalda', V.ox+3*TW/4, V.oy-3);
+  cx.font='11px Figtree,system-ui,sans-serif'; cx.textAlign='right'; cx.textBaseline='middle';
+  const stepR = ch*10 >= 14 ? 10 : 20;
+  for (let r=stepR;r<=S.H;r+=stepR){ const y=V.oy+(S.H-r+.5)*ch; if (y>0&&y<h) cx.fillText(r, V.ox-4, y); }
+  cx.textAlign='center'; cx.textBaseline='top';
+  const stepC = cw*10 >= 22 ? 10 : 20;
+  for (let c=stepC;c<=half();c+=stepC){ for (const base of [0,half()]){ const x=V.ox+(base+c-.5)*cw; if (x>0&&x<w) cx.fillText(c, x, V.oy+TH+3); } }
+  if (hasSl()){
+    const X=V.ox+sx0()*cw, Y=V.oy+(S.H-S.SH)*ch, SWp=S.SW*cw, SHp=S.SH*ch;
+    cx.drawImage(pixS, X, Y, SWp, SHp);
+    gridLines(cx, X, Y, S.SW, S.SH, cw, ch, w, h, cw>=5);
+    cx.lineWidth=1.5; cx.strokeStyle=ink; cx.strokeRect(X,Y,SWp,SHp);
+    cx.fillStyle=mute; cx.font='600 12px Figtree,system-ui,sans-serif'; cx.textAlign='center'; cx.textBaseline='bottom';
+    cx.fillText('Manga (×2)', X+SWp/2, Y-3);
+    cx.font='11px Figtree,system-ui,sans-serif'; cx.textAlign='left'; cx.textBaseline='middle';
+    for (let r=stepR;r<=S.SH;r+=stepR){ const y=Y+(S.SH-r+.5)*ch; if (y>0&&y<h) cx.fillText(r, X+SWp+4, y); }
+    cx.textAlign='center'; cx.textBaseline='top';
+    for (let c=stepC;c<=S.SW;c+=stepC){ const x=X+(c-.5)*cw; if (x>0&&x<w) cx.fillText(c, x, Y+SHp+3); }
+  }
+}
+/* celda bajo el dedo: {p:'b'|'s', c, r, gc} — gc = columna global del gráfico */
+function cellAt(gc, r){
+  if (r<0 || r>=S.H) return null;
+  if (gc>=0 && gc<S.W) return {p:'b',c:gc,r,gc};
+  if (hasSl()){ const c=gc-sx0(); if (c>=0 && c<S.SW && r<S.SH) return {p:'s',c,r,gc}; }
+  return null;
+}
+function hit(x,y){
+  const gc=Math.floor((x-V.ox)/V.s), rt=Math.floor((y-V.oy)/(V.s*ratio()));
+  return cellAt(gc, S.H-1-rt);
+}
+function targets(cl){
+  if (cl.p==='s'){ const out=[[cl.c,cl.r]]; if (S.mirror) out.push([S.SW-1-cl.c, cl.r]); return out; }
+  const h=half(), c=cl.c, r=cl.r, out=[[c,r]];
+  if (S.mirror){ const p=c<h?0:1, l=c-p*h; out.push([p*h+(h-1-l), r]); }
+  if (S.back){ const n=out.length; for (let i=0;i<n;i++) out.push([(out[i][0]+h)%S.W, out[i][1]]); }
+  return out;
+}
+function paintCell(cl){
+  if (!cl) return false; let ch=false;
+  for (const [c,r] of targets(cl)) ch = setCell(cl.p,c,r,S.cur) || ch;
+  return ch;
+}
+function paintLine(a,b){
+  let x0=a.gc, y0=a.r; const x1=b.gc, y1=b.r, dx=Math.abs(x1-x0), dy=-Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1; let e=dx+dy, ch=false;
+  for(;;){ const cl=cellAt(x0,y0); if (cl && cl.p===b.p) ch = paintCell(cl) || ch; if (x0===x1&&y0===y1) break; const e2=2*e; if (e2>=dy){e+=dy;x0+=sx;} if (e2<=dx){e+=dx;y0+=sy;} }
+  return ch;
+}
+function flood(cl){
+  const P=P_(cl.p), from=P.g[cl.r*P.W+cl.c], to=S.cur; if (from===to) return false;
+  const st=[[cl.c,cl.r]];
+  while (st.length){ const [x,y]=st.pop(); if (x<0||y<0||x>=P.W||y>=P.H||P.g[y*P.W+x]!==from) continue;
+    setCell(cl.p,x,y,to); st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]); }
+  return true;
+}
+let raf = 0;
+function changed(){ chartDirty = true; texDirty = true; if (!raf) raf = requestAnimationFrame(()=>{ raf=0; if (chartDirty) drawChart(); if (texDirty) updTex(); }); }
+function commitHistory(sn){ undoS.push(sn); if (undoS.length>60) undoS.shift(); redoS=[]; updUndo(); save(); }
+function setStatus(cl){
+  const st=$('status');
+  if (!cl){ st.textContent = `${S.W} puntos × ${S.H} vueltas` + (hasSl() ? ` · manga ${S.SW} × ${S.SH}` : ''); return; }
+  if (cl.p==='s'){ st.textContent = `Manga · Vuelta ${cl.r+1} · Punto ${cl.c+1}`; return; }
+  st.textContent = `Vuelta ${cl.r+1} · Punto ${(cl.c%half())+1} · ${cl.c>=half()?'Espalda':'Delantero'}`;
+}
+
+/* gestos del gráfico */
+const PT = new Map(); let stroke=null, pinch=null, pan=null, last=null;
+function pt(e){ const b=cv.getBoundingClientRect(); return {x:e.clientX-b.left, y:e.clientY-b.top}; }
+function startPinch(){
+  const [a,b]=[...PT.values()];
+  pinch = { d:Math.hypot(a.x-b.x,a.y-b.y)||1, m:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}, s:V.s, ox:V.ox, oy:V.oy };
+}
+cv.addEventListener('pointerdown', e=>{
+  cv.setPointerCapture(e.pointerId); const p=pt(e); PT.set(e.pointerId,p);
+  if (PT.size===2){
+    if (stroke){ if (stroke.ch){ useSnap(stroke.snap); changed(); } stroke=null; }
+    pan=null; startPinch(); return;
+  }
+  if (PT.size>2) return;
+  if (S.tool==='hand' || e.button===1){ pan={x:p.x,y:p.y,ox:V.ox,oy:V.oy}; return; }
+  const cl=hit(p.x,p.y); setStatus(cl);
+  if (S.tool==='pick'){ if (cl){ const P=P_(cl.p); S.cur=P.g[cl.r*P.W+cl.c]; renderPal(); setTool('pen'); } return; }
+  if (S.tool==='fill'){ if (cl){ const sn=snap(); if (flood(cl)){ commitHistory(sn); changed(); } } return; }
+  stroke = { snap:snap(), ch:false }; last = cl;
+  if (cl && paintCell(cl)){ stroke.ch=true; changed(); }
+});
+cv.addEventListener('pointermove', e=>{
+  if (!PT.has(e.pointerId)){ if (e.pointerType==='mouse'){ const p=pt(e); setStatus(hit(p.x,p.y)); } return; }
+  const p=pt(e); PT.set(e.pointerId,p);
+  if (pinch && PT.size===2){
+    const [a,b]=[...PT.values()], d=Math.hypot(a.x-b.x,a.y-b.y), m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    const s=Math.min(80,Math.max(.6,pinch.s*d/pinch.d));
+    V.ox = m.x - (pinch.m.x-pinch.ox)/pinch.s*s; V.oy = m.y - (pinch.m.y-pinch.oy)/pinch.s*s; V.s=s;
+    changed(); return;
+  }
+  if (pan){ V.ox=pan.ox+p.x-pan.x; V.oy=pan.oy+p.y-pan.y; changed(); return; }
+  if (stroke){
+    const cl=hit(p.x,p.y); setStatus(cl);
+    if (cl){ const ch = (last && last.p===cl.p) ? paintLine(last,cl) : paintCell(cl); if (ch){ stroke.ch=true; changed(); } }
+    last=cl;
+  }
+});
+function endPtr(e){
+  PT.delete(e.pointerId);
+  if (stroke && PT.size===0){ if (stroke.ch) commitHistory(stroke.snap); stroke=null; }
+  if (PT.size<2) pinch=null;
+  if (PT.size===0) pan=null;
+}
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e=>{ e.preventDefault(); zoomAt(pt(e), e.deltaY<0?1.15:1/1.15); }, {passive:false});
+function zoomAt(m,k){ const s=Math.min(80,Math.max(.6,V.s*k)); V.ox=m.x-(m.x-V.ox)/V.s*s; V.oy=m.y-(m.y-V.oy)/V.s*s; V.s=s; drawChart(); }
+const mid=()=>({x:cv.clientWidth/2,y:cv.clientHeight/2});
+$('zin').onclick=()=>zoomAt(mid(),1.4); $('zout').onclick=()=>zoomAt(mid(),1/1.4); $('zfit').onclick=fitChart;
+
+/* ---------- herramientas ---------- */
+const IC = {
+  pen:'<path d="M4 20l1-5L16 4l4 4L9 19z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  fill:'<path d="M5 11l7-7 7 7-7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M20 15c0 2-1 3-2 3s-2-1-2-3l2-3z" fill="currentColor"/>',
+  pick:'<path d="M12 3c3 4 6 7 6 11a6 6 0 01-12 0c0-4 3-7 6-11z" fill="none" stroke="currentColor" stroke-width="2"/>',
+  hand:'<path d="M8 13V6a1.5 1.5 0 013 0v5V4.5a1.5 1.5 0 013 0V11V6a1.5 1.5 0 013 0v8c0 4-3 7-6.5 7S5 18 4 15l-1-3a1.4 1.4 0 012.5-1.2L8 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  mirror:'<path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z" fill="currentColor"/>',
+  back:'<rect x="3" y="6" width="8" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="6" width="8" height="12" rx="1.5" fill="currentColor"/>',
+  undo:'<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" fill="none" stroke="currentColor" stroke-width="2" transform="translate(0 -3)"/>',
+  redo:'<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12" fill="none" stroke="currentColor" stroke-width="2" transform="translate(0 -3)"/>'
+};
+const TOOLS = [
+  ['pen','Lápiz'],['fill','Relleno'],['pick','Gotero'],['hand','Mover'],'|',
+  ['mirror','Espejo','tg'],['back','Igual atrás','tg'],'|',['undo','Deshacer','act'],['redo','Rehacer','act']
+];
+$('tools').innerHTML = TOOLS.map(t => t==='|' ? '<span class="sep"></span>' :
+  `<button class="tool ${t[2]||''}" id="t-${t[0]}" data-t="${t[0]}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('');
+function setTool(t){ S.tool=t; for (const k of ['pen','fill','pick','hand']) $('t-'+k).classList.toggle('on', k===t); }
+function updToggles(){ $('t-mirror').classList.toggle('on',S.mirror); $('t-back').classList.toggle('on',S.back); }
+function updUndo(){ $('t-undo').disabled=!undoS.length; $('t-redo').disabled=!redoS.length; }
+$('tools').addEventListener('click', e=>{
+  const b=e.target.closest('[data-t]'); if (!b) return; const t=b.dataset.t;
+  if (t==='mirror'){ S.mirror=!S.mirror; updToggles(); }
+  else if (t==='back'){ S.back=!S.back; updToggles(); }
+  else if (t==='undo'){ if (undoS.length){ redoS.push(snap()); useSnap(undoS.pop()); changed(); updUndo(); save(); } }
+  else if (t==='redo'){ if (redoS.length){ undoS.push(snap()); useSnap(redoS.pop()); changed(); updUndo(); save(); } }
+  else setTool(t);
+});
+
+/* ---------- paleta ---------- */
+const colorIn = $('colorIn');
+function renderPal(){
+  $('pal').innerHTML = S.pal.map((c,i)=>`<button class="sw ${i===S.cur?'on':''}" data-i="${i}" style="background:${c}" aria-label="Color ${i+1}"></button>`).join('')
+    + (S.pal.length<16 ? '<button class="add" id="addC" aria-label="Agregar color">+</button>' : '')
+    + '<span class="palnote">Toca de nuevo el color elegido para cambiar su tono</span>';
+}
+$('pal').addEventListener('click', e=>{
+  if (e.target.id==='addC'){ S.pal.push('#9a7fb8'); S.cur=S.pal.length-1; renderPal(); save(); openColor(); return; }
+  const b=e.target.closest('[data-i]'); if (!b) return; const i=+b.dataset.i;
+  if (i===S.cur) openColor(); else { S.cur=i; renderPal(); if (S.tool==='pick'||S.tool==='hand') setTool('pen'); save(); }
+});
+function openColor(){ colorIn.value=S.pal[S.cur]; try{ colorIn.click(); }catch(e){} }
+colorIn.addEventListener('input', ()=>{ S.pal[S.cur]=colorIn.value; paintAll(); changed(); renderPal(); save(); });
+
+/* ---------- 3D ---------- */
+let R=null, scene, cam, mesh, mat, matS, colorTex, colorTexS, stitchTex, sleeves=[], texDirty=false, need3d=true, auto=true, Ht=1;
+const rot = { y:-.45, x:.12, d:4.5 };
+const ss=(a,b,x)=>{ x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); };
+function makeStitch(){
+  const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
+  g.fillStyle='rgb(96,96,96)'; g.fillRect(0,0,64,64);
+  for (const sg of [-1,1]){
+    g.save(); g.translate(32+sg*12,33); g.rotate(sg*.5);
+    const gr=g.createRadialGradient(-sg*3,-5,2,0,0,27); gr.addColorStop(0,'#fff'); gr.addColorStop(.55,'#ececec'); gr.addColorStop(1,'#9c9c9c');
+    g.fillStyle=gr; g.beginPath(); g.ellipse(0,0,12.5,29,0,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(0,0,0,.09)'; g.lineWidth=1.2;
+    for (let k=-9;k<=9;k+=3){ g.beginPath(); g.moveTo(k,-27); g.quadraticCurveTo(k*.4+3,0,k*.6,27); g.stroke(); }
+    g.restore();
+  }
+  return c;
+}
+function texFrom(canvas, old){
+  if (old) old.dispose();
+  const t = new THREE.CanvasTexture(canvas);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps=false; t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+function makeMat(tex, w, h){
+  const m = new THREE.MeshStandardMaterial({ map:tex, roughness:.95, metalness:0, side:THREE.DoubleSide });
+  m.userData.size = new THREE.Vector2(w,h);
+  m.onBeforeCompile = sh=>{
+    sh.uniforms.stitchTex={value:stitchTex}; sh.uniforms.gridSize={value:m.userData.size};
+    sh.fragmentShader = 'uniform sampler2D stitchTex;\nuniform vec2 gridSize;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb *= texture2D(stitchTex, vUv*gridSize).rgb;');
+  };
+  return m;
+}
+function makeColorTex(){
+  colorTex = texFrom(pix, colorTex);
+  if (mat){ mat.map = colorTex; mat.needsUpdate = true; }
+}
+function init3d(){
+  if (!window.THREE){ $('no3d').style.display='grid'; return; }
+  try{ R = new THREE.WebGLRenderer({ canvas:$('v3'), antialias:true, alpha:true, preserveDrawingBuffer:true }); }
+  catch(e){ $('no3d').style.display='grid'; return; }
+  R.setPixelRatio(Math.min(2, devicePixelRatio||1)); R.outputEncoding = THREE.sRGBEncoding;
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(30,1,.1,60);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x5d5064,.8));
+  const d1=new THREE.DirectionalLight(0xffffff,.8); d1.position.set(2,3,4); scene.add(d1);
+  const d2=new THREE.DirectionalLight(0xffe8dc,.35); d2.position.set(-3,1,-3); scene.add(d2);
+  stitchTex = new THREE.CanvasTexture(makeStitch()); stitchTex.wrapS=stitchTex.wrapT=THREE.RepeatWrapping; stitchTex.anisotropy=R.capabilities.getMaxAnisotropy();
+  makeColorTex();
+  mat = makeMat(colorTex, S.W, S.H);
+  buildVest();
+  const ro = new ResizeObserver(()=>{ const c=$('v3'); const w=c.clientWidth, h=c.clientHeight; if(!w||!h) return; R.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); need3d=true; });
+  ro.observe($('stage'));
+  loop();
+}
+function buildVest(){
+  if (!R) return;
+  if (mesh){ scene.remove(mesh); mesh.geometry.dispose(); }
+  mat.userData.size.set(S.W,S.H);
+  const NU=Math.min(420,S.W*3), NV=Math.min(300,S.H*3), B=.62, N=2048;
+  const cum=new Float32Array(N+1); let L=0, px0=-1, pz0=0;
+  for (let k=0;k<=N;k++){ const f=Math.PI+2*Math.PI*k/N, x=Math.cos(f), z=B*Math.sin(f); if(k) L+=Math.hypot(x-px0,z-pz0); cum[k]=L; px0=x; pz0=z; }
+  const phiOf=u=>{ const t=u*L; let lo=0,hi=N; while(hi-lo>1){ const m=(lo+hi)>>1; if (cum[m]<t) lo=m; else hi=m; } const fr=(t-cum[lo])/((cum[hi]-cum[lo])||1); return Math.PI+2*Math.PI*(lo+fr)/N; };
+  Ht = L*S.H*ratio()/S.W;
+  const phis=[]; for (let i=0;i<=NU;i++) phis.push(phiOf(i/NU));
+  const pos=new Float32Array((NU+1)*(NV+1)*3), uv=new Float32Array((NU+1)*(NV+1)*2);
+  let p=0,q=0;
+  for (let j=0;j<=NV;j++){
+    const v=j/NV, F=S.st.fit, fk = F==='entallada' ? 1-.075*Math.exp(-(((v-.33)/.16)**2)) : F==='amplia' ? 1+.08*(1-ss(0,.85,v)) : 1;
+    const bd=B*(1-.87*ss(.64,1,v))*fk, a=(1-.05*ss(.7,1,v))*(1-.035*(1-ss(0,.09,v)))*fk;
+    for (let i=0;i<=NU;i++){
+      const f=phis[i], cs=Math.cos(f);
+      pos[p++]=a*cs; pos[p++]=v*Ht - Ht*.065*ss(.76,1,v)*Math.abs(cs) - Ht/2; pos[p++]=-bd*Math.sin(f)*(1-.035*(1-ss(0,.09,v)));
+      uv[q++]=i/NU; uv[q++]=v;
+    }
+  }
+  const idx=[];
+  for (let j=0;j<NV;j++) for (let i=0;i<NU;i++){
+    if (cut((i+.5)/NU,(j+.5)/NV)) continue;
+    const a=j*(NU+1)+i, b=a+1, c=a+NU+1, d=c+1; idx.push(a,b,c, b,d,c);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  mesh=new THREE.Mesh(g,mat); scene.add(mesh);
+  const reach = buildSleeves(L);
+  rot.d = Math.max(Ht*1.05, 2.3, reach*2*.95) / (2*Math.tan(15*Math.PI/180)) * 1.08;
+  need3d=true;
+}
+/* mangas caídas: tubo inclinado que nace en el hombro */
+function buildSleeves(L){
+  for (const m of sleeves){ scene.remove(m); } if (sleeves[0]) sleeves[0].geometry.dispose(); sleeves=[];
+  if (!hasSl()) return 1;
+  colorTexS = texFrom(pixS, colorTexS);
+  if (!matS) matS = makeMat(colorTexS, S.SW, S.SH); else { matS.map = colorTexS; matS.needsUpdate = true; }
+  matS.userData.size.set(S.SW,S.SH);
+  const rowH = Ht/S.H, rs = (S.SW/S.W)*L/(2*Math.PI), Ls = S.SH*rowH, long = S.st.sl==='largas';
+  const al = (long ? 24 : 32)*Math.PI/180, d=[Math.sin(al),-Math.cos(al)], e1=[Math.cos(al),Math.sin(al)];
+  const vS=.94, fkTop = 1, aTop=(1-.05*ss(.7,1,vS))*fkTop;
+  const ySh = vS*Ht - Ht*.065*ss(.76,1,vS) - Ht/2;
+  const C0=[aTop - rs*.3, ySh - rs*.5];
+  const NU=Math.min(180,S.SW*3), NV=Math.min(220,S.SH*3);
+  const pos=new Float32Array((NU+1)*(NV+1)*3), uv=new Float32Array((NU+1)*(NV+1)*2);
+  let p=0,q=0;
+  for (let j=0;j<=NV;j++){
+    const v=j/NV, t=1-v, C=[C0[0]+d[0]*Ls*t, C0[1]+d[1]*Ls*t];
+    const r = rs*(long ? .68+.32*ss(0,.85,v) : .9+.1*v), rz = r*(1-.32*ss(.7,1,v)) * (v<.06 && long ? .97 : 1);
+    for (let i=0;i<=NU;i++){
+      const th=Math.PI+2*Math.PI*i/NU, a=Math.cos(th)*r;
+      pos[p++]=C[0]+e1[0]*a; pos[p++]=C[1]+e1[1]*a; pos[p++]=-Math.sin(th)*rz;
+      uv[q++]=i/NU; uv[q++]=v;
+    }
+  }
+  const idx=[];
+  for (let j=0;j<NV;j++) for (let i=0;i<NU;i++){ const a=j*(NU+1)+i, b=a+1, c=a+NU+1, dd=c+1; idx.push(a,b,c, b,dd,c); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const right=new THREE.Mesh(g,matS), left=new THREE.Mesh(g,matS); left.scale.x=-1;
+  scene.add(right,left); sleeves=[right,left];
+  return C0[0] + d[0]*Ls + rs;
+}
+function updTex(){ texDirty=false; if (colorTex){ colorTex.needsUpdate=true; need3d=true; } if (colorTexS && hasSl()) colorTexS.needsUpdate=true; }
+function loop(){
+  requestAnimationFrame(loop);
+  const st=$('stage'); if (!st.clientWidth || !st.clientHeight) return;
+  if (auto){ rot.y += .006; need3d=true; }
+  if (!need3d) return; need3d=false;
+  const cy=Math.cos(rot.x);
+  cam.position.set(Math.sin(rot.y)*cy*rot.d, Math.sin(rot.x)*rot.d, Math.cos(rot.y)*cy*rot.d);
+  cam.lookAt(0,0,0); R.render(scene,cam);
+}
+/* gestos 3D */
+const Q=new Map(); let q0=null;
+const v3=$('v3');
+v3.addEventListener('pointerdown',e=>{ v3.setPointerCapture(e.pointerId); Q.set(e.pointerId,{x:e.clientX,y:e.clientY}); setAuto(false);
+  if (Q.size===2){ const [a,b]=[...Q.values()]; q0={d:Math.hypot(a.x-b.x,a.y-b.y)||1, r:rot.d}; } });
+v3.addEventListener('pointermove',e=>{ if(!Q.has(e.pointerId)) return; const o=Q.get(e.pointerId), n={x:e.clientX,y:e.clientY}; Q.set(e.pointerId,n);
+  if (Q.size===2 && q0){ const [a,b]=[...Q.values()]; rot.d=Math.min(16,Math.max(1.6,q0.r*q0.d/Math.hypot(a.x-b.x,a.y-b.y))); }
+  else if (Q.size===1){ rot.y -= (n.x-o.x)*.01; rot.x=Math.min(1.2,Math.max(-1.2,rot.x+(n.y-o.y)*.008)); }
+  need3d=true; });
+const endQ=e=>{ Q.delete(e.pointerId); if (Q.size<2) q0=null; };
+v3.addEventListener('pointerup',endQ); v3.addEventListener('pointercancel',endQ);
+v3.addEventListener('wheel',e=>{ e.preventDefault(); rot.d=Math.min(16,Math.max(1.6,rot.d*(e.deltaY>0?1.1:.9))); need3d=true; },{passive:false});
+function setAuto(on){ auto=on; $('spin').classList.toggle('on',on); }
+$('spin').onclick=()=>setAuto(!auto);
+$('front').onclick=()=>{ setAuto(false); rot.y=0; rot.x=.08; need3d=true; };
+
+/* ---------- vistas y menús ---------- */
+$('seg').addEventListener('click',e=>{ const b=e.target.closest('[data-v]'); if(!b) return;
+  for (const x of $('seg').children) x.classList.toggle('on',x===b);
+  document.body.className = b.dataset.v==='both' ? '' : 'v-'+b.dataset.v; requestAnimationFrame(()=>{ sizeChart(); fitChart(); }); });
+const open = id => $(id).classList.add('open');
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{ if (e.target===s || e.target.closest('[data-close]')) s.classList.remove('open'); }));
+$('menuBtn').onclick=()=>open('menu');
+function measures(W,H,sts,rows){ return `Contorno ${Math.round(W/sts*10)} cm · Largo ${Math.round(H/rows*10)} cm`; }
+function updMeas(){
+  let t = measures(S.W,S.H,S.sts,S.rows);
+  if (hasSl()) t += ` · Manga ${Math.round(S.SH/S.rows*10)} cm`;
+  $('meas').textContent = t;
+}
+function updRes(){ const W=+$('fW').value, H=+$('fH').value, s=+$('fS').value, r=+$('fR').value;
+  $('fRes').textContent = (W&&H&&s&&r) ? `${measures(W,H,s,r)} · ${W/2} puntos por lado` : 'Completa los cuatro valores'; }
+['fW','fH','fS','fR'].forEach(i=>$(i).addEventListener('input',updRes));
+function shapeChanged(refit){
+  ensureSleeve(); buildSleeveCanvas(); buildMask(); paintAll();
+  if (R) buildVest();
+  if (refit) fitChart(); else drawChart();
+  updMeas(); setStatus(null); save();
+}
+$('menu').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]'); if(!b) return; $('menu').classList.remove('open'); const a=b.dataset.a;
+  if (a==='style') openStyle();
+  if (a==='size'){ $('fW').value=S.W; $('fH').value=S.H; $('fS').value=S.sts; $('fR').value=S.rows; updRes(); open('sizeSheet'); }
+  if (a==='demo'){ const sn=snap(); S.grid=demo(); if (S.sg) S.sg=demoGrid(S.SW,S.SH,S.SW); paintAll(); commitHistory(sn); changed(); }
+  if (a==='blank'){ const sn=snap(); S.grid.fill(S.cur); if (S.sg) S.sg.fill(S.cur); S.grid=S.grid.slice(); if (S.sg) S.sg=S.sg.slice(); paintAll(); commitHistory(sn); changed(); }
+  if (a==='png') showImg('Gráfico', exportChart());
+  if (a==='shot'){ if (R){ const cy=Math.cos(rot.x); cam.position.set(Math.sin(rot.y)*cy*rot.d,Math.sin(rot.x)*rot.d,Math.cos(rot.y)*cy*rot.d); cam.lookAt(0,0,0); R.render(scene,cam); showImg('Prenda en 3D', $('v3').toDataURL('image/png')); } }
+});
+const STY = [
+  ['sl','Mangas',[['no','Sin mangas'],['cortas','Cortas'],['largas','Largas']]],
+  ['neck','Escote',[['v','En V'],['redondo','Redondo'],['cerrado','Cerrado'],['cuadrado','Cuadrado']]],
+  ['arm','Sisa',[['normal','Normal'],['amplia','Amplia']]],
+  ['fit','Silueta',[['recto','Recta'],['entallada','Entallada'],['amplia','Holgada']]],
+  ['open','Delantero',[['no','Cerrado'],['si','Abierto (botones)']]]
+];
+function renderStyle(){
+  $('styleOpts').innerHTML = STY.map(([k,t,o])=>{
+    if (k==='arm' && S.st.sl!=='no') return `<div class="opt"><b>${t}</b><p style="margin:0">Con mangas, la sisa es recta (manga caída), así que esta opción no se usa.</p></div>`;
+    return `<div class="opt"><b>${t}</b><div class="seg">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${S.st[k]===v?'on':''}">${l}</button>`).join('')}</div></div>`;
+  }).join('');
+}
+$('styleOpts').addEventListener('click',e=>{
+  const b=e.target.closest('[data-k]'); if(!b) return;
+  const k=b.dataset.k; if (S.st[k]===b.dataset.v) return;
+  S.st[k]=b.dataset.v; renderStyle(); shapeChanged(k==='sl');
+});
+function openStyle(){ renderStyle(); open('styleSheet'); }
+$('styleBtn').onclick=openStyle;
+
+$('fOk').onclick=()=>{
+  let W=Math.round(+$('fW').value/2)*2, H=Math.round(+$('fH').value); const s=+$('fS').value, r=+$('fR').value;
+  if (!(W>=40&&W<=260&&H>=30&&H<=220&&s>=5&&s<=60&&r>=5&&r<=80)){ $('fRes').textContent='Revisa los valores: 40–260 puntos y 30–220 vueltas.'; return; }
+  const oh=half(), nh=W/2, ng=new Uint8Array(W*H).fill(0), off=Math.floor((nh-oh)/2);
+  for (let rr=0; rr<Math.min(H,S.H); rr++) for (let p=0;p<2;p++) for (let c=0;c<oh;c++){
+    const nc=c+off; if (nc<0||nc>=nh) continue; ng[rr*W+p*nh+nc]=S.grid[rr*S.W+p*oh+c]; }
+  Object.assign(S,{W,H,sts:s,rows:r,grid:ng}); undoS=[]; redoS=[]; updUndo();
+  pix.width=S.W; pix.height=S.H; px=pix.getContext('2d');
+  if (R) makeColorTex();
+  shapeChanged(true);
+  $('sizeSheet').classList.remove('open');
+};
+function showImg(t,src){ $('imgTitle').textContent=t; $('imgOut').src=src; open('imgSheet'); }
+function exportChart(){
+  const sl=hasSl(), TC=S.W+(sl?GAP+S.SW:0);
+  const cell=Math.max(6,Math.min(18,Math.floor(2600/TC))), cw=cell, ch=Math.round(cell*ratio()), m=40, leg=60;
+  const c=document.createElement('canvas'); c.width=TC*cw+m*2+(sl?24:0); c.height=S.H*ch+m*2+leg; const g=c.getContext('2d');
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingEnabled=false;
+  g.drawImage(pix,m,m,S.W*cw,S.H*ch); g.drawImage(mask,m,m,S.W*cw,S.H*ch);
+  gridLines(g, m, m, S.W, S.H, cw, ch, c.width, c.height, true);
+  g.strokeStyle='#222'; g.lineWidth=1.5; g.strokeRect(m,m,S.W*cw,S.H*ch);
+  g.strokeStyle='#f0603f'; g.lineWidth=3; g.beginPath(); g.moveTo(m+half()*cw,m-8); g.lineTo(m+half()*cw,m+S.H*ch); g.stroke();
+  g.fillStyle='#333'; g.font='600 14px sans-serif'; g.textAlign='center'; g.textBaseline='bottom';
+  g.fillText('Delantero',m+S.W*cw/4,m-6); g.fillText('Espalda',m+S.W*cw*3/4,m-6);
+  g.font='11px sans-serif'; g.textAlign='right'; g.textBaseline='middle';
+  for (let r=10;r<=S.H;r+=10) g.fillText(r,m-4,m+(S.H-r+.5)*ch);
+  g.textAlign='center'; g.textBaseline='top';
+  for (let k=10;k<=half();k+=10) for (const b of [0,half()]) g.fillText(k,m+(b+k-.5)*cw,m+S.H*ch+4);
+  if (sl){
+    const X=m+(S.W+GAP)*cw, Y=m+(S.H-S.SH)*ch;
+    g.drawImage(pixS,X,Y,S.SW*cw,S.SH*ch);
+    gridLines(g, X, Y, S.SW, S.SH, cw, ch, c.width, c.height, true);
+    g.strokeStyle='#222'; g.lineWidth=1.5; g.strokeRect(X,Y,S.SW*cw,S.SH*ch);
+    g.fillStyle='#333'; g.font='600 14px sans-serif'; g.textBaseline='bottom'; g.fillText('Manga (×2)',X+S.SW*cw/2,Y-6);
+    g.font='11px sans-serif'; g.textAlign='left'; g.textBaseline='middle';
+    for (let r=10;r<=S.SH;r+=10) g.fillText(r,X+S.SW*cw+4,Y+(S.SH-r+.5)*ch);
+    g.textAlign='center'; g.textBaseline='top';
+    for (let k=10;k<=S.SW;k+=10) g.fillText(k,X+(k-.5)*cw,Y+S.SH*ch+4);
+  }
+  let x=m; const y=m+S.H*ch+26; g.textAlign='left'; g.textBaseline='top'; g.font='13px sans-serif';
+  S.pal.forEach((col,i)=>{ g.fillStyle=col; g.fillRect(x,y,22,22); g.strokeStyle='#0005'; g.lineWidth=1; g.strokeRect(x+.5,y+.5,21,21); g.fillStyle='#333'; g.fillText(i+1,x+27,y+5); x+=52; });
+  g.fillStyle='#666'; g.textAlign='right';
+  g.fillText(`${S.W} pts × ${S.H} vtas · ${measures(S.W,S.H,S.sts,S.rows)}` + (sl?` · manga ${S.SW} pts × ${S.SH} vtas`:''), c.width-m, y+5);
+  return c.toDataURL('image/png');
+}
+
+/* ---------- arranque ---------- */
+function start(hot){
+  let ok = restore(hot && hot.g ? hot : null);
+  if (!ok){ try{ ok = restore(JSON.parse(localStorage.getItem(KEY)||'null')); }catch(e){} }
+  if (!ok) S.grid = demo();
+  ensureSleeve();
+  buildCanvases(); renderPal(); setTool('pen'); updToggles(); updUndo(); updMeas(); setStatus(null);
+  let fitted=false;
+  new ResizeObserver(()=>{ sizeChart(); if (!fitted && cv.clientWidth>40){ fitted=true; fitChart(); } else drawChart(); }).observe($('chartPane'));
+  init3d();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>drawChart());
+  new MutationObserver(()=>drawChart()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
