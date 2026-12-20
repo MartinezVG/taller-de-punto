@@ -13,7 +13,7 @@ Funciona en el navegador del celular, se puede instalar ("Agregar a pantalla de 
 - **Motivos:** biblioteca de rombos, copos, estrellas, corazones, árboles y cenefas, sueltos o repetidos a lo ancho.
 - **De foto a gráfico:** convierte una imagen en puntos, con tu paleta o con los colores de la imagen.
 - **Modo tejer:** sigue el gráfico vuelta a vuelta, con las repeticiones agrupadas («repite estos 16 puntos × 5»), marcas de espalda y delantero, el elástico, los cierres y menguados de cada vuelta, y la dirección de lectura (en plano, las vueltas del revés van de izquierda a derecha).
-- **Construcción:** en redondo con puentes (lo tradicional en Fair Isle) o en plano desde la sisa; cárdigan con puente delantero o tejido en una pieza.
+- **Cuatro formas de tejer:** en redondo con puentes (lo tradicional en Fair Isle); en redondo y en plano desde la sisa; delantero y espalda por separado, cosidos al final; y desde el cuello hacia abajo (top-down), donde el gráfico se lee de arriba hacia abajo y los menguados pasan a ser aumentos. El cárdigan funciona en todas.
 - **Silueta real:** la cintura entallada o la forma holgada se tejen con menguados y aumentos en los costados.
 - **Hebras largas y colores:** marca en rojo los tramos que dejan hebras sueltas demasiado largas y las vueltas con más de 2 colores.
 - **Lana:** estima metros, gramos y ovillos de cada color.
