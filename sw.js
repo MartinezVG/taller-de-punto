@@ -1,5 +1,5 @@
 // Guarda la app para que funcione sin internet. Sube el número de versión al cambiar archivos.
-const CACHE = 'taller-de-punto-v4';
+const CACHE = 'taller-de-punto-v5';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'vendor/three.min.js', 'vendor/jspdf.umd.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

@@ -11,7 +11,8 @@ Funciona en el navegador del celular, se puede instalar ("Agregar a pantalla de 
 - **Ver en 3D:** el diseño aparece al instante sobre la prenda, que se puede girar.
 - **Estilo:** sin mangas, manga corta o larga; escote en V, redondo, cerrado o cuadrado; sisa, silueta y delantero abierto.
 - **Motivos:** biblioteca de rombos, copos, estrellas, corazones, árboles y cenefas, sueltos o repetidos a lo ancho.
-- **De foto a gráfico:** convierte una imagen en puntos, con tu paleta o con los colores de la imagen.
+- **De foto a gráfico:** convierte una imagen en puntos, con tu paleta o con los colores de la imagen. La imagen queda como una capa que se puede mover, agrandar desde las esquinas, voltear, recolorear o quitar, y se fija al dibujo cuando está lista.
+- **Atajos en el computador:** Ctrl+Z deshace, Ctrl+Y o Ctrl+Shift+Z rehace (Cmd en Mac); las flechas mueven la imagen seleccionada y Supr la quita.
 - **Modo tejer:** sigue el gráfico vuelta a vuelta, con las repeticiones agrupadas («repite estos 16 puntos × 5»), marcas de espalda y delantero, el elástico, los cierres y menguados de cada vuelta, y la dirección de lectura (en plano, las vueltas del revés van de izquierda a derecha).
 - **Cuatro formas de tejer:** en redondo con puentes (lo tradicional en Fair Isle); en redondo y en plano desde la sisa; delantero y espalda por separado, cosidos al final; y desde el cuello hacia abajo (top-down), donde el gráfico se lee de arriba hacia abajo y los menguados pasan a ser aumentos. El cárdigan funciona en todas.
 - **Silueta real:** la cintura entallada o la forma holgada se tejen con menguados y aumentos en los costados.
